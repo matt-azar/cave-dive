@@ -6,7 +6,7 @@ A careful dive is calm. A careless one goes wrong in a way the player can trace 
 
 ## Done, on `dev`
 
-- Diver physics (`scripts/diver.gd`, `scripts/buoyancy.gd`): solid prone body, frog kick with glide, flutter kick, back kick, pull and glide, wing gas under Boyle's law, drag relative to moving water.
+- Diver physics (`scripts/diver.gd`, `scripts/buoyancy.gd`): body that bends at the waist and knees, resistance from tight rock (`scripts/body_contact.gd`; `contact.squeeze` and `contact.scrape` should feed exertion, stress and silt), frog kick with glide, flutter kick, back kick, pull and glide, wing gas under Boyle's law, drag relative to moving water.
 - First 800 ft of the Devil's system (`cave/`), with outflow (`scripts/cave_flow.gd`), guidelines (`scripts/cave_lines.gd`), and daylight and water (`scripts/water.gd`).
 - First-person view and dive light (`scripts/diver_view.gd`), and a plain text readout (`scripts/hud.gd`) that the wrist handset should replace.
 - The diver model is a separate thread and lives in `diver/`.

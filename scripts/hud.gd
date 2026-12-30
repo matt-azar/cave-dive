@@ -5,7 +5,7 @@ extends CanvasLayer
 const HELP := """Mouse  look
 W  frog kick (push, then glide)
 Shift + W  flutter kick (faster)
-Left mouse  pull along the rock, for strong flow
+Left mouse  pull along the rock, for flow and squeezes (add S to back out)
 S  back kick      A / D  scull sideways
 Space  add gas to wing      C  vent gas
 F  light      Backspace  restart      F11  full screen

@@ -10,6 +10,8 @@ Open the folder in Godot 4.7, or from this folder:
 godot --path .
 ```
 
+Or run `./play`, which also gets the latest version first.
+
 The console prints which graphics card the game is using. The frame rate is capped at 60 to limit heat.
 
 | Control | Action |
@@ -19,7 +21,7 @@ The console prints which graphics card the game is using. The frame rate is capp
 | Shift + W | Flutter kick: faster |
 | S | Back kick |
 | A / D | Scull sideways |
-| Left mouse | Pull along the rock, for strong flow |
+| Left mouse | Pull along the rock, for strong flow and squeezes. Add S to back out. |
 | Space / C | Add gas to the wing / vent it |
 | F | Dive light |
 | Backspace | Restart |
@@ -31,7 +33,8 @@ The console prints which graphics card the game is using. The frame rate is capp
 
 - **Buoyancy follows Boyle's law.** Gas in the wing shrinks as you descend, so you sink faster the deeper you go, and it expands on the way up.
 - **Breathing doesn't move you.** A rebreather's loop volume stays constant, so only depth, the wing and your fins change your position.
-- **The body is solid.** It is about 1.8 m long and needs room to turn. In a tight passage you can look around but not turn around.
+- **The body bends.** The chest, hips and shins are separate parts joined at the waist and knees, so the diver can snake through any gap a person in this gear could fit. The rebreather on the back is what catches on low ceilings.
+- **Tight rock resists.** Suit and gear give a few centimeters, then drag. The view shakes, the gear scrapes and turning gets harder. In the White Room squeeze, about 18 inches high, frog kicks wedge you and pulling gets you through. Hold S while pulling to back out.
 - **The springs push you out.** Flow is gentle in rooms and strong in restrictions such as the Lips. Frog kicks alone barely hold there, so pull along the rock.
 - **The gold line leads out.** Arrows point to the exit and give the distance in feet. Side lines start after a gap.
 

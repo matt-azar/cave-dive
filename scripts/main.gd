@@ -13,12 +13,14 @@ func _ready() -> void:
 	add_child(cave)
 	diver.flow = cave.flow
 	diver.look_toward(CaveLayout.START_LOOK)
-	diver.basis = diver.look_basis()
+
 	diver.position = CaveLayout.START
 	add_child(diver)
+	diver.place(Transform3D(diver.look_basis(), CaveLayout.START))
 	add_child(view)
 	add_child(CaveWater.new(view))
 	add_child(Motes.new(view))
+	add_child(ContactSound.new(diver))
 	add_child(hud)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

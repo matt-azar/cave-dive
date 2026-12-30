@@ -84,7 +84,7 @@ func _carve(center: Vector3, half_width: float, half_height: float) -> void:
 					if field[i] == 1.0:
 						touched.append(i)
 					field[i] = d
-					rough[i] = clampf((small - 0.45) * 0.45, 0.03, 0.7)
+					rough[i] = clampf((small - 0.45) * 0.45, 0.02, 0.7)
 
 
 func _roughen() -> void:

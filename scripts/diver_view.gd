@@ -3,7 +3,7 @@ extends Node3D
 ## First-person camera and the hand-held dive light. The light trails the view slightly.
 
 @export var mouse_sensitivity := 0.0016
-@export var eye_offset := Vector3(0.0, 0.06, -0.72)
+@export var eye_offset := Vector3(0.0, 0.05, -0.50)
 ## Set to 0 to turn off all camera motion that you didn't cause.
 @export_range(0.0, 1.0) var camera_motion := 0.5
 
@@ -15,6 +15,10 @@ var light := Node3D.new()
 var bounce := OmniLight3D.new()
 
 var _surge := 0.0
+var _tightness := 0.0
+var _grind := 0.0
+var _knock := 0.0
+var _noise := FastNoiseLite.new()
 var _time := 0.0
 
 
@@ -44,7 +48,7 @@ func _physics_process(_delta: float) -> void:
 	var from := light.global_position
 	var aim := -light.global_basis.z
 	var query := PhysicsRayQueryParameters3D.create(from, from + aim * 25.0)
-	query.exclude = [diver.get_rid()]
+	query.exclude = [diver.get_rid(), diver.hips.get_rid(), diver.shins.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	bounce.visible = light.visible and not hit.is_empty()
 	if hit:
@@ -88,13 +92,26 @@ func _follow(delta: float) -> void:
 		sin(_time * 0.6) * 0.006,
 		sin(_time * 0.5) * 0.008,
 	) * camera_motion
+	sway += _rock_motion(delta)
 	var view := diver.look_basis()
 	camera.global_transform = Transform3D(view * Basis.from_euler(sway), body * eye_offset)
+	camera.fov = lerpf(80.0, 74.0, _tightness)
 
 	var hand := camera.global_position + view * Vector3(0.16, -0.14, 0.05)
 	var aim := light.global_basis.get_rotation_quaternion().slerp(
 		view.get_rotation_quaternion(), 1.0 - exp(-9.0 * delta))
 	light.global_transform = Transform3D(Basis(aim), hand)
+
+
+## Head jolts from scraping and knocks. This is the main way the player feels tight rock.
+func _rock_motion(delta: float) -> Vector3:
+	var contact := diver.contact
+	_tightness = lerpf(_tightness, contact.squeeze, 1.0 - exp(-3.0 * delta))
+	_grind = lerpf(_grind, clampf(contact.scrape / 40.0, 0.0, 1.0), 1.0 - exp(-12.0 * delta))
+	_knock = maxf(_knock * exp(-7.0 * delta), clampf(diver.bump * 2.5, 0.0, 1.0))
+	var amount := (_grind * 0.012 + _knock * 0.02) * camera_motion * 2.0
+	return Vector3(_noise.get_noise_1d(_time * 900.0), _noise.get_noise_1d(_time * 900.0 + 5000.0),
+		_noise.get_noise_1d(_time * 700.0 + 9000.0) * 1.5) * amount
 
 
 func beam_on() -> bool:

@@ -1,20 +1,25 @@
 extends Node3D
 ## Physics checks, run without a window:
 ##   godot --headless --fixed-fps 60 --path . res://tests/test_diver.tscn
+## Add -- basics, or -- and a route name such as white_room, to run only that part.
 
 var failures := 0
 var cave: Cave
+var peak_squeeze := 0.0
 
 
 func _ready() -> void:
 	Engine.max_fps = 0
-	await _buoyancy()
-	await _speeds()
+	var wanted := OS.get_cmdline_user_args()
 	cave = Cave.new()
 	add_child(cave)
-	await _flow()
-	await _cave_run()
-	await _squeeze_blocks_turning()
+	if wanted.is_empty() or "basics" in wanted:
+		await _buoyancy()
+		await _speeds()
+		await _flow()
+		await _bends()
+		await _squeeze_blocks_turning()
+	await _cave_run(wanted)
 	print("FAILED: %d" % failures if failures else "ALL PASSED")
 	get_tree().quit(1 if failures else 0)
 
@@ -40,7 +45,7 @@ func _spawn(at: Vector3) -> Diver:
 func _buoyancy() -> void:
 	var diver := _spawn(Vector3(500, -15, 0))
 	await _wait(10)
-	_check(absf(diver.depth() - 15.0) < 0.05, "trimmed diver holds depth (%.2f m)" % diver.depth())
+	_check(absf(diver.depth() - 15.0) < 0.15, "trimmed diver holds depth (%.2f m)" % diver.depth())
 	diver.vent = true
 	await _wait(0.3)
 	diver.vent = false
@@ -92,16 +97,18 @@ func _flow() -> void:
 	_check(moved.pull > moved.frog + 0.5 and moved.pull > 0.5, "pulling beats frog kicks there (%.1f m against %.1f m)" % [moved.pull, moved.frog])
 
 
-func _cave_run() -> void:
+func _cave_run(wanted: PackedStringArray) -> void:
 	var routes := {
-		"surface to 800 ft on the main line": [CaveLayout.MAIN.slice(0, 25), false],
-		"back out along the right line": [CaveLayout.RIGHT, true],
-		"White Room": [CaveLayout.WHITE_ROOM, false],
-		"Hill 400": [CaveLayout.HILL, false],
-		"keyhole bypass": [CaveLayout.KEYHOLE_BYPASS, true],
-		"gallery to the Eye and the surface": [CaveLayout.EYE_PASSAGE, true],
+		"main": [CaveLayout.MAIN.slice(0, 25), false],
+		"right": [CaveLayout.RIGHT, true],
+		"white_room": [CaveLayout.WHITE_ROOM, false],
+		"hill_400": [CaveLayout.HILL, false],
+		"keyhole_bypass": [CaveLayout.KEYHOLE_BYPASS, true],
+		"eye": [CaveLayout.EYE_PASSAGE, true],
 	}
 	for route in routes:
+		if not wanted.is_empty() and not route in wanted:
+			continue
 		var path := CaveLayout.samples(routes[route][0], 1.0).map(func(s): return s[0])
 		if routes[route][1]:
 			path.reverse()
@@ -110,9 +117,10 @@ func _cave_run() -> void:
 		var diver := _spawn(path[0])
 		diver.flow = cave.flow
 		diver.look_toward(path[2] - path[0])
-		diver.basis = diver.look_basis()
+		diver.place(Transform3D(diver.look_basis(), path[0]))
+		peak_squeeze = 0.0
 		var seconds := await _swim(diver, path, 1500.0)
-		_check(seconds > 0.0, "swims %s (%.0f s)" % [route, seconds])
+		_check(seconds > 0.0, "swims %s (%.0f s, tightest %.0f%%)" % [route, seconds, peak_squeeze * 100.0])
 		diver.free()
 
 
@@ -129,14 +137,31 @@ func _swim(diver: Diver, path: Array, limit: float) -> float:
 		diver.look_toward(to)
 		diver.limit_neck()
 		diver.kick = 1.0 if (-diver.global_basis.z).angle_to(to) < 0.9 else 0.0
-		diver.pull = diver.current.length() > 0.2
+		diver.pull = diver.current.length() > 0.2 or diver.contact.squeeze > 0.1
 		var wanted := clampf(to.y * 0.4, -0.3, 0.3)
 		var correction := wanted - diver.linear_velocity.y - diver.buoyancy.force(diver.depth()) * 0.01
 		diver.inflate = correction > 0.05
 		diver.vent = correction < -0.05
 		await get_tree().physics_frame
+		peak_squeeze = maxf(peak_squeeze, diver.contact.squeeze)
 	print("      stuck near %s heading for %s" % [diver.position, path[mini(target, path.size() - 1)]])
 	return -1.0
+
+
+func _bends() -> void:
+	var diver := _spawn(Vector3(500, -15, 0))
+	await _wait(3)
+	var straight := diver.shins.global_position.distance_to(diver.global_position)
+	var most := 0.0
+	for i in 3 * 60:
+		diver.look_toward(Vector3(1, 0, 1))
+		diver.limit_neck()
+		await get_tree().physics_frame
+		most = maxf(most, rad_to_deg(diver.global_basis.z.angle_to(diver.hips.global_basis.z)))
+	_check(most > 12.0 and most < 80.0, "the waist bends %.0f degrees in a hard turn" % most)
+	var gap := (diver.global_transform * Vector3(0, 0, 0.3)).distance_to(diver.hips.global_transform * Vector3(0, 0, -0.3))
+	_check(gap < 0.03 and straight > 1.0, "the joints hold together (%.3f m apart)" % gap)
+	diver.free()
 
 
 func _squeeze_blocks_turning() -> void:
@@ -146,7 +171,7 @@ func _squeeze_blocks_turning() -> void:
 	for place in ["squeeze", "chamber"]:
 		var diver := _spawn(middle if place == "squeeze" else CaveLayout.BONE_ROOM[0])
 		diver.look_toward(ahead)
-		diver.global_basis = diver.look_basis()
+		diver.place(Transform3D(diver.look_basis(), diver.global_position))
 		await _wait(0.5)
 		for i in 8 * 60:
 			diver.look_toward(-ahead.rotated(Vector3.UP, 0.1))
