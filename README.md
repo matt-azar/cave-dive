@@ -29,6 +29,7 @@ The console prints which graphics card the game is using. The frame rate is capp
 | Q / E | Add diluent / oxygen by hand |
 | Hold B | Switch to bailout, or back to the loop |
 | Hold 1 / 2 / 3 | Turn the oxygen / diluent / bailout valve |
+| V | Third person |
 | F / G | Primary light / backup lights |
 | Backspace | Restart |
 | H / M | Show or hide the help / mute |

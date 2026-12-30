@@ -14,7 +14,7 @@ Hold Tab  handset and gauges
 Q / E  add diluent / oxygen by hand
 Hold B  switch to bailout or back
 Hold 1 / 2 / 3  turn the oxygen / diluent / bailout valve
-F  primary light        G  backup lights
+F  primary light        G  backup lights        V  third person
 Backspace  restart        F11  full screen        M  mute
 H  hide this help        Esc  pause and map"""
 

@@ -7,7 +7,14 @@ extends Node3D
 ## Set to 0 to turn off all camera motion that you didn't cause.
 @export_range(0.0, 1.0) var camera_motion := 0.5
 
+@export_group("Third person")
+@export var chase_distance := 2.3
+@export var chase_height := 0.45
+
 var diver: Diver
+## The diver's body and gear. In first person its head is left out of the picture.
+var model: DiverModel
+var third_person := false
 var camera := Camera3D.new()
 ## The hand that holds the lights.
 var light := Node3D.new()
@@ -19,6 +26,9 @@ var bounce := OmniLight3D.new()
 
 ## Light scattered back by silt around the diver. Set by how thick the silt is.
 var glare := OmniLight3D.new()
+
+## Light from the rock around that falls back on the diver. Without it the diver is a black outline.
+var fill := OmniLight3D.new()
 var silt := 0.0
 
 var _surge := 0.0
@@ -31,6 +41,7 @@ var _time := 0.0
 
 func _init(target: Diver) -> void:
 	diver = target
+	model = DiverModel.new(target)
 
 
 func _ready() -> void:
@@ -39,6 +50,13 @@ func _ready() -> void:
 	camera.near = 0.04
 	camera.far = 80.0
 	add_child(camera)
+	add_child(model)
+	model.set_process(false) # Posed from _follow, once the camera is in place.
+	# The handset draws its case around its screen, and the wrist has a real one, so only the screen is shown.
+	var handset := Handset.new(diver)
+	handset.scale = Vector2(2.0, 2.0)
+	handset.position = Vector2(-28.0, -28.0)
+	model.screen.add_child(handset)
 	add_child(light)
 	primary.add_spots([_spot(13.0, 55.0, 42.0, 1.4, true), _spot(58.0, 9.0, 20.0, 1.5, false)])
 	for backup in backups:
@@ -52,6 +70,13 @@ func _ready() -> void:
 	bounce.light_volumetric_fog_energy = 0.0
 	bounce.light_color = Color(0.95, 0.9, 0.75)
 	add_child(bounce)
+	fill.omni_range = 7.0
+	fill.omni_attenuation = 0.6
+	fill.light_specular = 0.4
+	fill.light_volumetric_fog_energy = 0.0
+	fill.light_color = Color(0.85, 0.92, 0.85)
+	fill.light_cull_mask = DiverModel.DIVER_LAYER
+	add_child(fill)
 	glare.omni_range = 4.0
 	glare.light_specular = 0.0
 	glare.light_volumetric_fog_energy = 9.0
@@ -115,11 +140,34 @@ func _follow(delta: float) -> void:
 	camera.global_transform = Transform3D(view * Basis.from_euler(sway), body * eye_offset)
 	camera.fov = lerpf(80.0, 74.0, _tightness)
 
-	var hand := camera.global_position + view * Vector3(0.16, -0.14, 0.05)
 	var aim := light.global_basis.get_rotation_quaternion().slerp(
 		view.get_rotation_quaternion(), 1.0 - exp(-9.0 * delta))
 	glare.light_energy = 1.2 * beam() * silt / (silt + 1.5)
-	light.global_transform = Transform3D(Basis(aim), hand)
+	model.gaze = view
+	model.aim = Basis(aim)
+	model.light_on = primary.on
+	model.backups_on = backups[0].on or backups[1].on
+	model.follow(delta)
+	light.global_transform = Transform3D(Basis(aim), model.light_head().origin)
+	for i in backups.size():
+		backups[i].global_transform = Transform3D(Basis(aim), model.backup_head(i).origin)
+	camera.cull_mask = 0xFFFFF if third_person else 0xFFFFF & ~(DiverModel.HEAD_LAYER | DiverModel.DIVER_LAYER)
+	if third_person:
+		_chase(view)
+	fill.light_energy = (0.7 if third_person else 0.3) * beam()
+	fill.global_position = camera.global_position + Vector3.UP * 0.5
+
+
+## Pulls the camera back behind the diver, and closer where rock is in the way.
+func _chase(view: Basis) -> void:
+	var from := diver.get_global_transform_interpolated().origin
+	var to := from + view * Vector3(0.0, chase_height, chase_distance)
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude = diver.body_rids()
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	camera.global_position = from.lerp(hit.position, 0.9) if hit else to
+	# Under the surface, which hides the diver from above.
+	camera.global_position.y = minf(camera.global_position.y, -0.2)
 
 
 ## Head jolts from scraping and knocks. This is the main way the player feels tight rock.

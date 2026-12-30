@@ -193,6 +193,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("light"):
 		view.primary.on = not view.primary.on
 		sound.light_switch()
+	elif event.is_action_pressed("third_person"):
+		view.third_person = not view.third_person
 	elif event.is_action_pressed("backup_light"):
 		view.next_backup()
 		sound.light_switch()

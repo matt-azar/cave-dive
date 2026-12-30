@@ -82,8 +82,9 @@ var rock_in_reach := false
 ## 0 to 1 strength of the current fin push, for camera motion.
 var push := 0.0
 
-var _kick_clock := 0.0
-var _pull_clock := 0.0
+## Seconds into the current run of kicks, and into the current pull. The model's limbs follow them.
+var kick_clock := 0.0
+var pull_clock := 0.0
 var _last_velocity := Vector3.ZERO
 
 
@@ -277,12 +278,12 @@ func rock_at_hand() -> Dictionary:
 func _pull_force(delta: float) -> float:
 	rock_in_reach = not rock_at_hand().is_empty()
 	if not pull or not rock_in_reach:
-		_pull_clock = 0.0
+		pull_clock = 0.0
 		return 0.0
-	_pull_clock = fmod(_pull_clock + delta, pull_period)
-	if _pull_clock > pull_time:
+	pull_clock = fmod(pull_clock + delta, pull_period)
+	if pull_clock > pull_time:
 		return 0.0
-	push = sin(PI * _pull_clock / pull_time)
+	push = sin(PI * pull_clock / pull_time)
 	# Holding back kick as well pushes the diver backward out of a squeeze.
 	return pull_peak_force * push * (-1.0 if kick < 0.0 else 1.0)
 
@@ -291,19 +292,19 @@ func _swim_force(delta: float) -> Vector3:
 	push = 0.0
 	var forward := 0.0
 	if kick > 0.0:
-		_kick_clock += delta
+		kick_clock += delta
 		if fast:
-			push = 0.75 + 0.25 * sin(_kick_clock * TAU * 1.6)
+			push = 0.75 + 0.25 * sin(kick_clock * TAU * 1.6)
 			forward = flutter_force * push / 0.75
 		else:
-			var phase := fmod(_kick_clock, frog_period)
+			var phase := fmod(kick_clock, frog_period)
 			if phase < frog_push_time:
 				push = sin(PI * phase / frog_push_time)
 				forward = frog_peak_force * push
 		forward *= kick
 	else:
 		# The next press starts with a push, so the controls respond at once.
-		_kick_clock = 0.0
+		kick_clock = 0.0
 		forward = back_kick_force * kick
 	forward += _pull_force(delta)
 	return Vector3(scull * scull_force, 0.0, -forward)

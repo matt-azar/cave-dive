@@ -18,6 +18,7 @@ const KEYS := {
 	"light": [KEY_F],
 	"backup_light": [KEY_G],
 	"line": [KEY_R],
+	"third_person": [KEY_V],
 	"mute": [KEY_M],
 	"restart": [KEY_BACKSPACE],
 	"handset": [KEY_TAB],
