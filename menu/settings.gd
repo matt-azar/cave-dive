@@ -9,6 +9,8 @@ const ITEMS := {
 	"look_speed": {"label": "Mouse speed", "default": 1.0, "range": [0.25, 3.0]},
 	"invert_look": {"label": "Invert mouse up and down", "default": false},
 	"fullscreen": {"label": "Full screen (F11)", "default": false},
+	"run_cooler": {"label": "Run cooler", "default": false,
+		"note": "On: 30 frames a second, for a cooler, quieter laptop. Off: 60."},
 	"manual_po2": {"label": "Manual oxygen control", "default": false,
 		"note": "On: you add oxygen by hand to hold PO2. Off: the rebreather holds it."},
 }

@@ -2,7 +2,7 @@ extends Node
 ## Measures frame times at fixed places in the cave, then the cost of each effect:
 ##   godot --path . res://tools/benchmark.tscn
 ## Add -- quick to measure only the surface and the gallery, in about 10 seconds.
-## Add no_vsync or vsync after -- to compare against the game's own mailbox mode.
+## Add vsync after -- to compare with v-sync on, which the game turns off.
 ## It does not capture the mouse, and closes by itself after about 40 seconds.
 
 const PLACES := {
@@ -31,9 +31,7 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	print("window %s, 3D scale %.2f" % [get_window().size, get_viewport().scaling_3d_scale])
 	print("%-22s %6s %8s %8s %8s %9s %9s" % ["", "fps", "worst ms", "gpu ms", "draw ms", "script ms", "physics ms"])
-	if "no_vsync" in OS.get_cmdline_user_args():
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	elif "vsync" in OS.get_cmdline_user_args():
+	if "vsync" in OS.get_cmdline_user_args():
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	var quick := "quick" in OS.get_cmdline_user_args()
 	print("display %s, v-sync mode %d, cap %d" % [DisplayServer.get_name(), DisplayServer.window_get_vsync_mode(), Engine.max_fps])
