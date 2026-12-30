@@ -3,6 +3,7 @@ extends Node3D
 
 var diver := Diver.new()
 var view := DiverView.new(diver)
+var silt := Silt.new(diver)
 var hud := Hud.new(diver)
 var sound := DiveAudio.new(diver)
 
@@ -20,7 +21,8 @@ func _ready() -> void:
 	diver.place(Transform3D(diver.look_basis(), CaveLayout.START))
 	add_child(view)
 	add_child(CaveWater.new(view))
-	add_child(Motes.new(view))
+	add_child(silt)
+	add_child(Motes.new(view, silt))
 	add_child(hud)
 	add_child(sound)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

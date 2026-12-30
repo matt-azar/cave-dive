@@ -5,12 +5,14 @@ extends MultiMeshInstance3D
 const COUNT := 9000
 
 var view: DiverView
+var silt: Silt
 var _drift := Vector3.ZERO
 var _shader := ShaderMaterial.new()
 
 
-func _init(target: DiverView) -> void:
+func _init(target: DiverView, clouds: Silt) -> void:
 	view = target
+	silt = clouds
 
 
 func _ready() -> void:
@@ -37,3 +39,5 @@ func _process(delta: float) -> void:
 	_shader.set_shader_parameter("light_pos", view.light.global_position)
 	_shader.set_shader_parameter("light_dir", -view.light.global_basis.z)
 	_shader.set_shader_parameter("light_on", 1.0 if view.beam_on() else 0.0)
+	view.silt = silt.at_face
+	_shader.set_shader_parameter("silt", silt.at_face)

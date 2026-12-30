@@ -38,6 +38,7 @@ The console prints which graphics card the game is using. The frame rate is capp
 - **Tight rock resists.** Suit and gear give a few centimeters, then drag. The view shakes, the gear scrapes and turning gets harder. In the White Room squeeze, about 18 inches high, frog kicks wedge you and pulling gets you through. Hold S while pulling to back out.
 - **The springs push you out.** Flow is gentle in rooms and strong in restrictions such as the Lips. Frog kicks alone barely hold there, so pull along the rock.
 - **The rebreather is quiet.** You hear the breathing loop, its valves and short oxygen pulses, not exhaust bubbles. Pulses come faster when you ascend or work hard and stop while you descend. Bubbles mean gas is being vented.
+- **Silt.** A flutter kick washes down onto the floor and raises clouds that can take visibility to zero. A frog kick barely disturbs it. Touching or pulling on a silty floor also raises some. Clouds drift with the flow, so in this cave they follow you out.
 - **The gold line leads out.** Arrows point to the exit and give the distance in feet. Side lines start after a gap.
 
 Tuning values are exported at the top of `scripts/diver.gd`.
@@ -47,10 +48,12 @@ Tuning values are exported at the top of `scripts/diver.gd`.
 ```
 godot --headless --path . --import
 godot --headless --fixed-fps 60 --path . res://tests/test_diver.tscn
+godot --headless --fixed-fps 60 --path . res://tests/test_silt.tscn
 godot --headless --path . --script res://tools/build_cave.gd
+godot --fixed-fps 60 --path . res://tools/shots.tscn -- /tmp
 ```
 
-The last command rebuilds the cave mesh after changes to `cave/cave_layout.gd` and takes about 20 seconds.
+`shots.tscn` saves pictures of set scenes. `build_cave.gd` rebuilds the cave mesh after changes to `cave/cave_layout.gd` and takes about 20 seconds.
 
 `python3 tools/build_sounds.py` (needs numpy and scipy) rebuilds the sounds in `audio/sounds`, which are all synthesized. `tests/record_dive.tscn` swims a scripted dive and saves what the diver hears:
 

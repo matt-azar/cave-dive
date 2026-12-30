@@ -14,6 +14,10 @@ var light := Node3D.new()
 ## Light reflected off the rock where the beam lands.
 var bounce := OmniLight3D.new()
 
+## Light scattered back by silt around the diver. Set by how thick the silt is.
+var glare := OmniLight3D.new()
+var silt := 0.0
+
 var _surge := 0.0
 var _tightness := 0.0
 var _grind := 0.0
@@ -41,6 +45,10 @@ func _ready() -> void:
 	bounce.light_volumetric_fog_energy = 0.0
 	bounce.light_color = Color(0.95, 0.9, 0.75)
 	add_child(bounce)
+	glare.omni_range = 4.0
+	glare.light_specular = 0.0
+	glare.light_volumetric_fog_energy = 9.0
+	light.add_child(glare)
 	_follow(1.0)
 
 
@@ -48,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	var from := light.global_position
 	var aim := -light.global_basis.z
 	var query := PhysicsRayQueryParameters3D.create(from, from + aim * 25.0)
-	query.exclude = [diver.get_rid(), diver.hips.get_rid(), diver.shins.get_rid()]
+	query.exclude = diver.body_rids()
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	bounce.visible = light.visible and not hit.is_empty()
 	if hit:
@@ -65,7 +73,7 @@ func _spot(angle: float, energy: float, distance: float, edge: float, shadows: b
 	spot.spot_attenuation = 1.0
 	spot.light_energy = energy
 	spot.light_color = Color(0.82, 0.95, 1.0)
-	spot.light_volumetric_fog_energy = 0.6
+	spot.light_volumetric_fog_energy = 12.0
 	spot.shadow_enabled = shadows
 	spot.shadow_bias = 0.12
 	spot.shadow_normal_bias = 2.5
@@ -100,6 +108,7 @@ func _follow(delta: float) -> void:
 	var hand := camera.global_position + view * Vector3(0.16, -0.14, 0.05)
 	var aim := light.global_basis.get_rotation_quaternion().slerp(
 		view.get_rotation_quaternion(), 1.0 - exp(-9.0 * delta))
+	glare.light_energy = 1.2 * silt / (silt + 1.5)
 	light.global_transform = Transform3D(Basis(aim), hand)
 
 

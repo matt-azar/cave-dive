@@ -292,7 +292,7 @@ func _feel_room(delta: float) -> void:
 	var direction := Basis.from_euler(Vector3(_ray_index * 2.4, _ray_index * 1.7, 0.0)).z
 	var from := diver.global_position
 	var query := PhysicsRayQueryParameters3D.create(from, from + direction * 25.0)
-	query.exclude = [diver.get_rid(), diver.hips.get_rid(), diver.shins.get_rid()]
+	query.exclude = diver.body_rids()
 	var hit := diver.get_world_3d().direct_space_state.intersect_ray(query)
 	var distance: float = from.distance_to(hit.position) if hit else 25.0
 	_room = lerpf(_room, distance, 1.0 - exp(-delta * 1.2))

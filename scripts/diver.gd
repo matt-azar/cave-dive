@@ -12,7 +12,7 @@ extends RigidBody3D
 @export var frog_period := 2.3
 @export var frog_push_time := 0.7
 @export var frog_peak_force := 75.0
-## Flutter kick: continuous, faster, and later on it will stir up silt.
+## Flutter kick: continuous, faster, but its downwash stirs up silt.
 @export var flutter_force := 62.0
 @export var back_kick_force := 20.0
 @export var scull_force := 18.0
@@ -135,6 +135,19 @@ func depth() -> float:
 	return -global_position.y
 
 
+func eyes() -> Vector3:
+	return global_transform * Vector3(0.0, 0.06, -0.72)
+
+
+## Middle of the fin blades.
+func fins() -> Vector3:
+	return shins.global_transform * Vector3(0.0, 0.0, 0.4)
+
+
+func body_rids() -> Array[RID]:
+	return [get_rid(), hips.get_rid(), shins.get_rid()]
+
+
 func look_basis() -> Basis:
 	return Basis.from_euler(Vector3(look_pitch, look_yaw, 0.0))
 
@@ -211,7 +224,7 @@ func _can_reach_rock() -> bool:
 	var hands := global_transform * Vector3(0.0, 0.0, -0.9)
 	for direction: Vector3 in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3(0, -0.7, -0.7)]:
 		var query := PhysicsRayQueryParameters3D.create(hands, hands + global_basis * direction * pull_reach)
-		query.exclude = [get_rid(), hips.get_rid(), shins.get_rid()]
+		query.exclude = body_rids()
 		if get_world_3d().direct_space_state.intersect_ray(query):
 			return true
 	return false

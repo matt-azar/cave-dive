@@ -6,6 +6,8 @@ uniform vec3 light_pos;
 uniform vec3 light_dir;
 uniform vec3 drift;
 uniform float light_on = 1.0;
+// Light lost per meter to silt around the camera.
+uniform float silt = 0.0;
 uniform float box_size = 5.0;
 
 varying float glow;
@@ -24,6 +26,7 @@ void vertex() {
 	float beam = smoothstep(0.978, 0.992, cone) + 0.12 * smoothstep(0.7, 0.95, cone);
 	float edge = 1.0 - smoothstep(box_size * 0.35, box_size * 0.5, distance(center, CAMERA_POSITION_WORLD));
 	glow = light_on * beam * edge * smoothstep(0.25, 0.7, d) / (0.6 + d * 0.5);
+	glow *= (1.0 + min(silt, 3.0)) * exp(-silt * distance(center, CAMERA_POSITION_WORLD));
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 }
 

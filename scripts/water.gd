@@ -24,8 +24,8 @@ func _ready() -> void:
 	environment.fog_sky_affect = 0.0
 	# Makes the beam itself visible. Only the Forward+ renderer supports it.
 	environment.volumetric_fog_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
-	environment.volumetric_fog_density = 0.012
-	environment.volumetric_fog_albedo = Color(0.6, 0.88, 0.95)
+	environment.volumetric_fog_density = 0.007
+	environment.volumetric_fog_albedo = Color(0.12, 0.176, 0.19)
 	environment.volumetric_fog_length = 28.0
 	environment.volumetric_fog_ambient_inject = 0.0
 	environment.ssao_enabled = true
@@ -41,7 +41,7 @@ func _ready() -> void:
 	sun.light_color = Color(0.95, 1.0, 0.92)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45.0
-	sun.light_volumetric_fog_energy = 1.2
+	sun.light_volumetric_fog_energy = 24.0
 	add_child(sun)
 
 	var plane := PlaneMesh.new()
