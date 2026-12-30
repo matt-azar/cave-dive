@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Gets the latest version and starts the game: ./play
+# Extra arguments go to Godot, for example: ./play --fullscreen
+
+main() {
+	cd "$(dirname "$(readlink -f "$0")")" || exit 1
+	local godot="${GODOT:-godot}"
+	if ! command -v "$godot" >/dev/null; then
+		echo "Godot was not found. Install Godot 4.7 or set GODOT to its path." >&2
+		exit 1
+	fi
+
+	if ! GIT_TERMINAL_PROMPT=0 timeout 20 git pull --ff-only --quiet; then
+		echo "Could not update, so this is the version you already have."
+	fi
+
+	# Import only when something changed since the last time.
+	local version stamp=.godot/play_imported
+	version="$(git rev-parse HEAD; git status --porcelain)"
+	if [ "$(cat "$stamp" 2>/dev/null)" != "$version" ]; then
+		echo "Preparing files..."
+		if "$godot" --headless --path . --import >/dev/null 2>&1; then
+			printf '%s\n' "$version" >"$stamp"
+		else
+			echo "Preparing files failed. Starting anyway."
+		fi
+	fi
+
+	# On laptops with two graphics cards, use the NVIDIA one.
+	if command -v nvidia-smi >/dev/null; then
+		export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia
+	fi
+	exec "$godot" --path . "$@"
+}
+
+main "$@"
