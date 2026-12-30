@@ -92,7 +92,6 @@ func _process(delta: float) -> void:
 
 func _place(at: Vector3) -> void:
 	diver.place(Transform3D(diver.look_basis(), at))
-	sound.moved()
 
 
 func _part(label: String, seconds: float) -> void:

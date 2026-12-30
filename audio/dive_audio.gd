@@ -16,27 +16,13 @@ const LOOPS := {
 	"scrape_hard": "Gear",
 }
 const SILENT := 0.0005
-## Liters of gas in the breathing loop, lungs included.
-const LOOP_VOLUME := 6.0
 
 @export_range(0.0, 1.0) var volume := 1.0
-@export_group("Breathing")
-@export var resting_breaths_per_minute := 10.0
-@export var working_breaths_per_minute := 24.0
-@export_group("Oxygen")
-## Seconds between solenoid pulses at rest and at hard work, at constant depth.
-@export var resting_pulse_interval := 16.0
-@export var working_pulse_interval := 5.0
-@export_group("Stand-ins")
-## Turn each off once the real rebreather and body drive the sounds through solenoid(),
-## diluent_add(), oxygen_add(), loop_vent(), breath() and bailed_out.
-@export var estimate_loop_gas := true
-@export var estimate_breathing := true
 
 var diver: Diver
 ## Open circuit: regulator hiss and exhaust bubbles replace the quiet loop.
 var bailed_out := false
-## 0 resting, 1 working hard. Rises and falls slowly, like breathing does.
+## 0 resting, 1 breathing as hard as possible, from work, stress or carbon dioxide.
 var exertion := 0.0
 
 var _players := {}
@@ -48,14 +34,14 @@ var _inhaling := false
 var _breath_length := 1.0
 var _breath_age := 10.0
 var _next_knock := 0.0
-var _last_pressure := 0.0
-var _oxygen_debt := 0.0
-var _loop_gas := 0.0
 var _last_push := 0.0
 var _last_bump := 0.0
 var _grind := 0.0
 var _since_bump := 1.0
 var _was_filling := false
+var _since_diluent := 1.0
+var _since_vent := 3.0
+var _next_alarm := 0.0
 var _room := 3.0
 var _ray_index := 0
 
@@ -66,6 +52,7 @@ func _init(target: Diver) -> void:
 
 func _ready() -> void:
 	_make_buses()
+	_listen()
 	for file in ResourceLoader.list_directory(FOLDER):
 		if file.ends_with(".wav"):
 			_streams[file.get_basename()] = load(FOLDER + file)
@@ -81,7 +68,27 @@ func _ready() -> void:
 		player.play(randf() * stream.get_length())
 		_players[sound] = player
 		_levels[sound] = 0.0
-	_last_pressure = Buoyancy.pressure(diver.depth())
+
+
+func _listen() -> void:
+	diver.body.breath_started.connect(breath)
+	var gas := diver.rebreather
+	gas.solenoid_fired.connect(func(_liters: float) -> void: solenoid())
+	gas.gas_added.connect(func(kind: String, _liters: float, _auto: bool) -> void:
+		if kind == "oxygen":
+			oxygen_add()
+		elif _since_diluent > 0.45:
+			_since_diluent = 0.0
+			diluent_add())
+	gas.loop_vented.connect(func(_liters: float) -> void:
+		if _since_vent > 2.0:
+			_since_vent = 0.0
+			loop_vent())
+	gas.bailout_changed.connect(func(open: bool) -> void:
+		bailed_out = open
+		valve_turn())
+	gas.valve_turned.connect(func(_valve: String, _open: bool) -> void: valve_turn())
+	gas.alarm_changed.connect(func(_level: int) -> void: _next_alarm = 0.0)
 
 
 func _exit_tree() -> void:
@@ -152,19 +159,24 @@ func alarm(level: int) -> void:
 		_play("alarm", 2, 0.3, "Gear", 1.0, level)
 
 
+## A critical alarm repeats often. A warning beeps now and then.
+func _alarm(delta: float) -> void:
+	_next_alarm -= delta
+	if diver.rebreather.alarm > 0 and _next_alarm <= 0.0:
+		_next_alarm = 4.0 if diver.rebreather.alarm == 2 else 25.0
+		alarm(diver.rebreather.alarm)
+
+
 func light_switch() -> void:
 	_play("light_switch", 0, 0.35, "Gear")
 
 
-## Call after placing the diver somewhere else, so the jump isn't heard as a fast descent.
-func moved() -> void:
-	_last_pressure = Buoyancy.pressure(diver.depth())
-
 
 func _physics_process(delta: float) -> void:
 	_breathe(delta)
-	if estimate_loop_gas and not bailed_out:
-		_estimate_loop_gas(delta)
+	_since_diluent += delta
+	_since_vent += delta
+	_alarm(delta)
 	_swim()
 	_wing()
 	_touch_rock(delta)
@@ -175,23 +187,8 @@ func _physics_process(delta: float) -> void:
 
 func _breathe(delta: float) -> void:
 	var squeeze := diver.contact.squeeze
-	var work := 0.0
-	if diver.kick != 0.0:
-		work = 1.0 if diver.fast else 0.25
-	elif diver.scull != 0.0:
-		work = 0.2
-	if diver.pull and diver.rock_in_reach:
-		work = maxf(work, 0.6)
-	work = clampf(work + squeeze * 0.5, 0.0, 1.0)
-	exertion = lerpf(exertion, work, 1.0 - exp(-delta / (14.0 if work > exertion else 30.0)))
+	exertion = clampf(maxf(diver.body.exertion, maxf(diver.body.stress * 0.8, diver.body.co2 * 1.2)), 0.0, 1.0)
 	_breath_age += delta
-	# In for 45% of the cycle, then out for 55%, each with a short pause at the end.
-	if estimate_breathing and _breath_age >= _breath_length:
-		var rate := lerpf(resting_breaths_per_minute, working_breaths_per_minute, exertion)
-		# Rock against the chest makes breaths short and quick.
-		var cycle := 60.0 / rate / (1.0 + squeeze * 0.5)
-		breath(not _inhaling, cycle * (0.55 if _inhaling else 0.45))
-
 	var t := clampf(_breath_age / _breath_length / 0.88, 0.0, 1.0)
 	# Exhaling starts quickly and tails off.
 	var flow := pow(sin(PI * (t if _inhaling else pow(t, 0.7))), 1.4)
@@ -205,27 +202,6 @@ func _breathe(delta: float) -> void:
 	_set_loop("loop_out", 0.0 if bailed_out else out * 0.42, 0.9 + 0.16 * out + tight)
 	_set_loop("bailout_in", into * 1.5 if bailed_out else 0.0, 0.95 + 0.12 * into)
 	_set_loop("bailout_out", out * 3.2 if bailed_out else 0.0, _bubble_pitch())
-
-
-## Stand-in for the rebreather: oxygen used by the body, plus the effect of depth changes.
-func _estimate_loop_gas(delta: float) -> void:
-	var pressure := Buoyancy.pressure(diver.depth())
-	var change := log(pressure / _last_pressure)
-	_last_pressure = pressure
-	# Ascending lowers the oxygen pressure, so the solenoid works hard. Descending raises it,
-	# so the solenoid stays shut.
-	var interval := lerpf(resting_pulse_interval, working_pulse_interval, exertion)
-	_oxygen_debt = maxf(_oxygen_debt + delta / interval - change * 25.0, -1.0)
-	if _oxygen_debt >= 1.0:
-		_oxygen_debt = minf(_oxygen_debt - 1.0, 1.0) - randf() * 0.25
-		solenoid()
-	_loop_gas -= change * LOOP_VOLUME
-	if _loop_gas < -0.5 and _inhaling:
-		_loop_gas = 0.0
-		diluent_add()
-	elif _loop_gas > 0.7 and not _inhaling:
-		_loop_gas = 0.0
-		loop_vent()
 
 
 func _swim() -> void:
@@ -245,9 +221,9 @@ func _wing() -> void:
 	if diver.inflate and not _was_filling:
 		_play("button", 0, 0.3, "Gear")
 	_was_filling = diver.inflate
-	_set_loop("wing_fill", 0.4 if diver.inflate else 0.0)
+	_set_loop("wing_fill", 0.4 if diver.wing_flowing else 0.0)
 	# The over-pressure valve bubbles when the wing is full.
-	var venting := (diver.vent and gas > 0.01) or (full and diver.inflate)
+	var venting := (diver.vent and gas > 0.01) or (full and diver.wing_flowing)
 	_set_loop("wing_dump", 1.4 if venting else 0.0, _bubble_pitch())
 
 

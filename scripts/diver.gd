@@ -7,6 +7,9 @@ extends RigidBody3D
 ##
 ## Joints, in meters behind the chest center: waist 0.30, knees 0.90, fin tips about 1.65.
 
+## Loop volume at which the diver is trimmed.
+const LOOP_TRIM := 5.6
+
 @export_group("Kicks")
 ## Frog kick: one push, then a glide.
 @export var frog_period := 2.3
@@ -60,6 +63,10 @@ var look_yaw := 0.0
 var look_pitch := 0.0
 
 var buoyancy := Buoyancy.new()
+var rebreather := Rebreather.new()
+var body := DiverBody.new()
+## True while gas is really moving into the wing. An empty or shut diluent cylinder gives none.
+var wing_flowing := false
 ## Moving water. Leave empty for still water.
 var flow: CaveFlow
 ## Water velocity at the diver, in m/s.
@@ -167,16 +174,43 @@ func limit_neck() -> void:
 		look_toward(body_forward.slerp(forward, limit / angle))
 
 
+## Present effort from 0 to 1.
+func work() -> float:
+	var effort := 0.0
+	if kick != 0.0:
+		effort = 1.0 if fast else 0.25
+	elif scull != 0.0:
+		effort = 0.2
+	if pull and rock_in_reach:
+		effort = maxf(effort, 0.6)
+	return clampf(effort + contact.squeeze * 0.5, 0.0, 1.0)
+
+
+## The wing fills from the diluent cylinder, so the same liters cost more gas at depth.
+func _fill_wing(delta: float) -> void:
+	var pressure := Buoyancy.pressure(depth())
+	var gas := rebreather.diluent.take(inflate_rate * delta * pressure) if inflate else 0.0
+	wing_flowing = gas > 0.0
+	buoyancy.add(gas / pressure, depth())
+
+
 func _physics_process(delta: float) -> void:
-	if inflate:
-		buoyancy.add(inflate_rate * delta, depth())
+	if not body.conscious:
+		kick = 0.0
+		scull = 0.0
+		inflate = false
+		vent = false
+		pull = false
+	body.step(delta, work(), contact.squeeze, rebreather)
+	rebreather.step(delta, depth(), body.burn(), body.ventilation(), body.exertion)
+	_fill_wing(delta)
 	if vent:
 		buoyancy.add(-vent_rate * delta, depth())
 	# Expanding gas is dumped by the over-pressure valve.
 	buoyancy.add(0.0, depth())
 
 	current = flow.at(global_position) if flow else Vector3.ZERO
-	var lift := Vector3.UP * (buoyancy.force(depth()) - _surface_weight())
+	var lift := Vector3.UP * (buoyancy.force(depth()) + _loop_lift() - _surface_weight())
 	var chest_share := 1.0 - hips.share - shins.share
 	apply_central_force(global_basis * _swim_force(delta) + lift * chest_share + _drag_force(self, chest_share))
 	for part: BodySegment in [hips, shins]:
@@ -213,6 +247,12 @@ func _bend(front: RigidBody3D, back: RigidBody3D, rest: Basis, tone: Vector2, li
 		torque += error.get_axis() * (angle * tone.x + over * 350.0)
 	back.apply_torque(torque)
 	front.apply_torque(-torque)
+
+
+## Lift from more or less gas in the loop than normal.
+func _loop_lift() -> float:
+	var gas := rebreather.volume() - rebreather.water
+	return (clampf(gas, 0.0, Rebreather.LOOP_FULL) - LOOP_TRIM) * Buoyancy.NEWTONS_PER_LITER
 
 
 ## Weight of whatever part of the diver is out of the water.
