@@ -60,7 +60,8 @@ func _draw() -> void:
 	for i in 3:
 		_text(Vector2(12 + i * 104, 132), "%.2f" % values[i], 38, _po2_color(values[i]))
 	_text(Vector2(12, 158), "SET %.1f  %s" % [gas.setpoint(), "AUTO" if gas.automatic else "MANUAL"], 15, DIM)
-	_text(Vector2(180, 158), "BAILOUT" if gas.on_bailout else "LOOP", 15, YELLOW if gas.on_bailout else DIM)
+	_draw_stops()
+	_text(Vector2(248, 158), "BAILOUT" if gas.on_bailout else "LOOP", 15, YELLOW if gas.on_bailout else DIM)
 	var warning := _warning()
 	if warning:
 		var strip := Rect2(Vector2(14, 14 + 166), Vector2(SCREEN.x, 24))
@@ -68,9 +69,22 @@ func _draw() -> void:
 		_text(Vector2(12, 183), warning, 15, Color.WHITE if gas.alarm == 2 else Color.BLACK)
 
 
+## No-stop time left, or the next stop and the minutes to reach the surface.
+func _draw_stops() -> void:
+	var deco := diver.deco
+	if deco.next_stop <= 0.0:
+		_text(Vector2(132, 158), "NO STOP %d" % deco.no_stop_minutes, 15, YELLOW if deco.no_stop_minutes < 5 else DIM)
+		return
+	var broken := diver.depth() < deco.ceiling() - 0.5
+	_text(Vector2(132, 158), "STOP %d ft %d" % [roundi(deco.next_stop * CaveLines.FEET / 10.0) * 10, deco.next_stop_minutes], 15, RED if broken else YELLOW)
+	_text(Vector2(132, 92), "SURFACE IN %d min" % deco.minutes_to_surface, 13, YELLOW)
+
+
 func _warning() -> String:
 	var gas := diver.rebreather
 	var seen := gas.voted_po2()
+	if diver.depth() < diver.deco.ceiling() - 0.5 and gas.alarm < 2:
+		return "ABOVE STOP DEPTH: GO DOWN"
 	if gas.alarm == 0:
 		return ""
 	if seen < 0.4:
@@ -85,4 +99,6 @@ func _warning() -> String:
 		return "OXYGEN CYLINDER LOW"
 	if gas.diluent.bar < Rebreather.RESERVE_BAR:
 		return "DILUENT CYLINDER LOW"
+	if gas.battery < Rebreather.LOW_BATTERY:
+		return "BATTERY LOW"
 	return "PO2 OFF SETPOINT"

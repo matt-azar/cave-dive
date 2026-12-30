@@ -11,6 +11,7 @@ var silt: Silt
 var line_work: LineWork
 var water: CaveWater
 var prep: PreDive
+var gear: GearWear
 ## [seconds, depth in feet, text]
 var events: Array = []
 
@@ -85,6 +86,10 @@ func _physics_process(delta: float) -> void:
 	_once("co2", diver.body.co2 > 0.35, "Breathing hard from carbon dioxide")
 	_once("water", gas.water > 1.0, "Water in the loop")
 	_once("breathless", diver.body.breathless > 2.0, "Nothing to breathe")
+	_once("ceiling", diver.depth() < diver.deco.ceiling() - 0.5, "Went above the stop depth")
+	_once("stops", diver.deco.next_stop > 0.0, "Stayed long enough to need decompression stops")
+	_once("diluent stuck", gas.diluent_stuck, "The loop kept filling by itself")
+	_once("battery", not gas.powered and gas.battery <= 0.0, "The handset went dark")
 	_once("bailout low", gas.bailout.bar < Rebreather.RESERVE_BAR and gas.on_bailout, "Bailout gas nearly gone")
 
 
@@ -94,10 +99,14 @@ func explain(cause: String) -> Array:
 	match cause:
 		"hypoxia":
 			var why := "The PO2 fell and nothing replaced the oxygen you burned."
-			if not gas.powered:
+			if gas.solenoid_stuck == "shut":
+				why = "The solenoid stuck shut. You could have added oxygen by hand."
+			elif gas.battery <= 0.0:
+				why = "The battery died, so nothing added oxygen or warned you."
+			elif not gas.powered:
 				why = "The electronics were off, so nothing added oxygen or warned you."
 			elif not gas.oxygen.open:
-				why = "The oxygen valve was shut. The solenoid clicked, but no oxygen came."
+				why = "The oxygen valve rolled shut against the rock, and nobody opened it again." if gear.has_failed("valve") else "The oxygen valve was shut. The solenoid clicked, but no oxygen came."
 			elif not gas.oxygen.delivers():
 				why = "The oxygen cylinder ran empty."
 			elif not gas.automatic:
@@ -105,7 +114,9 @@ func explain(cause: String) -> Array:
 			return ["You passed out from low oxygen", why + " Low oxygen gives no warning you can feel. Only the PO2 display shows it."]
 		"hyperoxia":
 			var why := "PO2 stayed too high for too long."
-			if gas.diluent.oxygen > 0.3:
+			if gas.solenoid_stuck == "open":
+				why = "The solenoid stuck open and kept adding oxygen. Shutting the oxygen valve would have stopped it."
+			elif gas.diluent.oxygen > 0.3:
 				why = "The diluent held %d%% oxygen, too rich for this depth." % roundi(gas.diluent.oxygen * 100.0)
 			elif gas.cells.any(func(c: Rebreather.Cell) -> bool: return c.limit < 2.0):
 				why = "Worn cells read low, so the unit kept adding oxygen while the true PO2 climbed."
@@ -125,12 +136,29 @@ func explain(cause: String) -> Array:
 	if gas.on_bailout:
 		why = "The bailout valve was shut." if not gas.bailout.open else "The bailout cylinder ran out."
 	elif gas.water >= Rebreather.FLOODED:
-		why = "The loop flooded, and you stayed on it."
+		why = "The loop flooded, and you stayed on it." + (" A hose had worked loose on the rock." if gear.has_failed("hose") else "")
 	elif not gas.diluent.open:
 		why = "The diluent valve was shut. As you went down, the loop shrank until there was no breath left in it."
 	elif not gas.diluent.delivers():
 		why = "The diluent ran out, so nothing refilled the loop."
 	return ["You drowned", why]
+
+
+## Failures that began during the dive. See GearWear.failures.
+var failures: Array:
+	get:
+		return gear.failures
+
+
+## [headline, explanation] if the diver surfaced with stops skipped, or an empty array.
+func decompression_result() -> Array:
+	var strain := diver.deco.surface_strain()
+	if strain <= diver.deco.high_factor + 0.05:
+		return []
+	var owed := "You surfaced with %d minutes of decompression left to do." % maxi(diver.deco.minutes_to_surface, 1)
+	if strain > 1.0:
+		return ["You have decompression sickness", owed + " Within the hour your legs go numb. You need a chamber."]
+	return ["You surfaced too early", owed + " Your shoulder aches tonight. You were lucky."]
 
 
 ## Checks that were skipped and mattered, or were marked done without being done.

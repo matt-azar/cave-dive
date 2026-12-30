@@ -7,6 +7,8 @@ var minutes := 180.0
 ## Brightness with a good battery, compared with the primary light.
 var strength := 1.0
 var on := false
+## Seconds of flicker left from a knock.
+var _shaken := 0.0
 
 var _spots: Array[SpotLight3D] = []
 var _energies: Array[float] = []
@@ -30,13 +32,18 @@ func output() -> float:
 	if not on or minutes <= 0.0:
 		return 0.0
 	var fading := lerpf(0.15, 1.0, clampf(minutes / 20.0, 0.0, 1.0))
-	if minutes < 3.0:
+	if minutes < 3.0 or _shaken > 0.0:
 		var time := Time.get_ticks_msec() / 1000.0
-		fading *= 1.0 if sin(time * 23.0) + sin(time * 7.1) > -1.5 else 0.4
+		fading *= 1.0 if sin(time * 23.0) + sin(time * 7.1) > (0.3 if _shaken > 0.0 else -1.5) else 0.4
 	return strength * fading
 
 
+func flicker(seconds: float) -> void:
+	_shaken = seconds
+
+
 func _process(delta: float) -> void:
+	_shaken = maxf(_shaken - delta, 0.0)
 	if on:
 		minutes = maxf(minutes - delta / 60.0, 0.0)
 	var level := output() / strength

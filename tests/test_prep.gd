@@ -76,6 +76,10 @@ func _careful(fault: String) -> void:
 				break
 	prep.set_mouthpiece(false)
 	prep.set_power(true)
+	if prep.gas.battery_volts() < 3.7:
+		prep.replace_battery()
+	if prep.gas.solenoid_worn:
+		prep.replace_solenoid()
 	for attempt in 2:
 		prep.flush_oxygen()
 		for i in 60 * 25:

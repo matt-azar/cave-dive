@@ -28,6 +28,7 @@ The console prints which graphics card the game is using. The frame rate is capp
 | Hold Tab | Raise the handset and gauges |
 | Q / E | Add diluent / oxygen by hand |
 | Hold B | Switch to bailout, or back to the loop |
+| Hold 1 / 2 / 3 | Turn the oxygen / diluent / bailout valve |
 | F / G | Primary light / backup lights |
 | Backspace | Restart |
 | H / M | Show or hide the help / mute |
@@ -46,6 +47,8 @@ The console prints which graphics card the game is using. The frame rate is capp
 - **Every dive starts at the surface.** Click a step on the card, work the gear, and judge the result yourself. One or two things are wrong with the gear on each dive. "Skip" gives you a unit that is already checked. The order of steps is `STEPS` in `scripts/pre_dive.gd`.
 - **The rebreather is simulated, not scripted.** `scripts/rebreather.gd` tracks the gas in the loop. A shut valve, worn cells or a leaking scrubber cause trouble through that math. Low PO2 gives no warning except on the display.
 - **The body reacts.** `scripts/diver_body.gd` covers effort, stress, carbon dioxide and oxygen exposure. If you pass out, the dive ends with an account of what went wrong and which check would have caught it.
+- **Gear can fail during the dive, but never without a cause.** Scraping the ceiling can roll the oxygen valve shut, hard knocks break the light or loosen a hose, and long minutes in silt jam the diluent valve open. A weak battery or sticking solenoid shows at the surface first. See `scripts/gear_wear.gd`.
+- **Decompression.** `scripts/decompression.gd` uses the Bühlmann ZH-L16C model. The handset shows no-stop time, then stops. A 15 minute dive to 95 ft needs none.
 - **Line work.** You carry a primary reel, two jump spools and a safety spool. Run the reel from open water to the gold line, and a spool across each gap to a side line.
 - **Silt.** A flutter kick washes down onto the floor and raises clouds that can take visibility to zero. A frog kick barely disturbs it. Touching or pulling on a silty floor also raises some. Clouds drift with the flow, so in this cave they follow you out.
 - **The gold line leads out.** Arrows point to the exit and give the distance in feet. Side lines start after a gap.
@@ -61,6 +64,7 @@ godot --headless --path . --import
 godot --headless --fixed-fps 60 --path . res://tests/test_diver.tscn
 godot --headless --fixed-fps 60 --path . res://tests/test_silt.tscn
 godot --headless --fixed-fps 60 --path . res://tests/test_prep.tscn
+godot --headless --fixed-fps 60 --path . res://tests/test_gear.tscn
 godot --headless --fixed-fps 60 --path . res://tests/test_lines.tscn
 godot --headless --path . res://tests/test_rebreather.tscn
 godot --headless --path . --script res://tools/build_cave.gd

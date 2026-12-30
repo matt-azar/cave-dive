@@ -4,6 +4,7 @@ extends Node3D
 
 ## How long B is held to turn the bailout switch.
 const SWITCH_SECONDS := 0.7
+const VALVE_SECONDS := 1.6
 
 var cave := Cave.new()
 var diver := Diver.new()
@@ -16,9 +17,12 @@ var sound := DiveAudio.new(diver)
 var menus := Menus.new(diver)
 var prep: PreDive
 var dive_log: DiveLog
+var gear: GearWear
 
 var _panel: PrepPanel
-var _bailout_turned := false
+## The switch or valve now being turned, and whether this press has turned it.
+var _turning := ""
+var _turned := false
 
 
 func _ready() -> void:
@@ -44,6 +48,8 @@ func _ready() -> void:
 	prep = PreDive.new(diver, view.lamps())
 	dive_log = DiveLog.new(self)
 	dive_log.prep = prep
+	gear = GearWear.new(diver, silt, view.primary)
+	dive_log.gear = gear
 	_start_prep()
 	add_child(menus)
 
@@ -64,6 +70,7 @@ func _enter_water() -> void:
 	_panel.get_parent().queue_free()
 	_panel = null
 	hud.visible = true
+	add_child(gear)
 	add_child(dive_log)
 	_hold_still(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -103,20 +110,37 @@ func _process(delta: float) -> void:
 	diver.rebreather.add_oxygen = Input.is_action_pressed("add_oxygen")
 	line_work.reaching = Input.is_action_pressed("hold_line")
 	hud.instruments.visible = Input.is_action_pressed("handset")
-	_turn_bailout_switch(delta)
+	_turn_switches(delta)
 
 
-## Turning the switch takes a moment, and each press turns it once.
-func _turn_bailout_switch(delta: float) -> void:
-	if not Input.is_action_pressed("bailout"):
+## Turning a switch or a cylinder valve takes a moment, and each press turns it once.
+func _turn_switches(delta: float) -> void:
+	var gas := diver.rebreather
+	var valves := {"oxygen_valve": gas.oxygen, "diluent_valve": gas.diluent, "bailout_valve": gas.bailout}
+	var pressed := ""
+	for action: String in ["bailout"] + valves.keys():
+		if Input.is_action_pressed(action):
+			pressed = action
+			break
+	if pressed != _turning:
+		_turning = pressed
+		_turned = false
 		hud.switching = 0.0
-		_bailout_turned = false
-	elif not _bailout_turned:
-		hud.switching += delta / SWITCH_SECONDS
-		if hud.switching >= 1.0:
-			hud.switching = 0.0
-			_bailout_turned = true
-			diver.rebreather.set_bailout(not diver.rebreather.on_bailout)
+	if pressed == "" or _turned:
+		return
+	if pressed == "bailout":
+		hud.switching_text = "Switching to %s" % ("the loop" if gas.on_bailout else "bailout")
+	else:
+		hud.switching_text = "%s the %s valve" % ["Shutting" if valves[pressed].open else "Opening", valves[pressed].name.to_lower()]
+	# Reaching a valve behind the back takes longer than the switch at the mouth.
+	hud.switching += delta / (SWITCH_SECONDS if pressed == "bailout" else VALVE_SECONDS)
+	if hud.switching >= 1.0:
+		hud.switching = 0.0
+		_turned = true
+		if pressed == "bailout":
+			gas.set_bailout(not gas.on_bailout)
+		else:
+			gas.turn_valve(valves[pressed], not valves[pressed].open)
 
 
 func _unhandled_input(event: InputEvent) -> void:

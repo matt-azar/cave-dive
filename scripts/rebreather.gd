@@ -25,6 +25,10 @@ const HIGH_SETPOINT := 1.3
 ## Switching to the high setpoint too early would let PO2 spike on the way down.
 const SWITCH_DEPTH := 20.0
 const SOLENOID_INTERVAL := 6.0
+## Flow through a valve stuck open, in liters per second.
+const STUCK_OXYGEN := 0.25
+const STUCK_DILUENT := 2.5
+const LOW_BATTERY := 20.0
 const OXYGEN_BUTTON := 1.5
 const DILUENT_BUTTON := 7.0
 ## Carbon dioxide the scrubber can absorb, in liters: 168 minutes of hard work.
@@ -40,6 +44,14 @@ var bailout := Cylinder.new("Bailout", "EAN 32%", 0.32, 11.1, 207.0)
 var cells: Array[Cell] = [Cell.new(), Cell.new(), Cell.new()]
 
 var powered := true
+## Minutes of battery left. The handset warns at 20.
+var battery := 600.0
+## A solenoid that already sticks at the surface fails later in the dive.
+var solenoid_worn := false
+## "shut" or "open" once the solenoid has failed.
+var solenoid_stuck := ""
+## The automatic diluent valve is jammed open.
+var diluent_stuck := false
 ## The unit holds PO2 by itself. When off, the diver adds all oxygen by hand.
 var automatic := true
 var on_bailout := false
@@ -63,6 +75,7 @@ var inspired_co2 := 0.0
 var _pressure := 1.0
 var _solenoid_clock := 0.0
 var _vented := 0.0
+var _runaway := {"oxygen": 0.0, "diluent": 0.0}
 var _manual := {"oxygen": 0.0, "diluent": 0.0}
 
 
@@ -174,7 +187,11 @@ func step(delta: float, depth: float, burn: float, breathing: float, work: float
 		_scrub(delta, burn, work)
 		if depth > 0.3:
 			water += leak * delta / 60.0
+	if powered:
+		battery = maxf(battery - delta / 60.0, 0.0)
+		powered = battery > 0.0
 	_buttons(delta)
+	_stuck_valves(delta)
 	_solenoid(delta)
 	if not on_bailout and volume() < LOOP_LOW:
 		_add("diluent", (LOOP_LOW + 0.5 - volume()) * _pressure, true)
@@ -218,9 +235,33 @@ func _buttons(delta: float) -> void:
 			_manual[gas] = 0.0
 
 
+func battery_volts() -> float:
+	return lerpf(3.2, 3.9, clampf(battery / 300.0, 0.0, 1.0))
+
+
+## Share of nitrogen in the gas being breathed.
+func inspired_nitrogen() -> float:
+	return 1.0 - bailout.oxygen if on_bailout else 1.0 - po2() / _pressure
+
+
+func _stuck_valves(delta: float) -> void:
+	if solenoid_stuck == "open":
+		_run_away("oxygen", STUCK_OXYGEN * delta)
+	if diluent_stuck and not on_bailout:
+		_run_away("diluent", STUCK_DILUENT * delta)
+
+
+## Gas that keeps coming until the cylinder valve is shut.
+func _run_away(gas: String, liters: float) -> void:
+	_runaway[gas] += _add(gas, liters, false)
+	if _runaway[gas] > (0.8 if gas == "oxygen" else 1.8):
+		_runaway[gas] = 0.0
+		gas_added.emit(gas, 1.0, true)
+
+
 func _solenoid(delta: float) -> void:
 	_solenoid_clock += delta
-	if not powered or not automatic or _solenoid_clock < SOLENOID_INTERVAL:
+	if not powered or not automatic or solenoid_stuck != "" or _solenoid_clock < SOLENOID_INTERVAL:
 		return
 	var gap := setpoint() - voted_po2()
 	if gap < 0.015:
@@ -250,6 +291,8 @@ func _check_alarm() -> void:
 			level = 2
 		elif cells_disagree() or minf(oxygen.bar, diluent.bar) < RESERVE_BAR or scrubber_fraction() > 0.9 \
 				or absf(seen - setpoint()) > 0.35 and dive_seconds > 90.0:
+			level = 1
+		elif battery < LOW_BATTERY:
 			level = 1
 	if level != alarm:
 		alarm = level

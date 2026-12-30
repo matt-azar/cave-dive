@@ -65,6 +65,7 @@ var look_pitch := 0.0
 var buoyancy := Buoyancy.new()
 var rebreather := Rebreather.new()
 var body := DiverBody.new()
+var deco := Decompression.new()
 ## True while gas is really moving into the wing. An empty or shut diluent cylinder gives none.
 var wing_flowing := false
 ## Moving water. Leave empty for still water.
@@ -203,6 +204,7 @@ func _physics_process(delta: float) -> void:
 		pull = false
 	body.step(delta, work(), contact.squeeze, rebreather)
 	rebreather.step(delta, depth(), body.burn(), body.ventilation(), body.exertion)
+	deco.step(delta, depth(), rebreather.inspired_nitrogen())
 	_fill_wing(delta)
 	if vent:
 		buoyancy.add(-vent_rate * delta, depth())

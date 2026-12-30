@@ -30,6 +30,8 @@ const FAULTS := {
 	"loose_hose": ["negative", "A loop hose was not seated and let water in."],
 	"torn_seal": ["positive", "A counterlung seal was torn and let water in."],
 	"old_cells": ["calibrate", "Two oxygen cells were worn out and could not read high PO2. The unit kept adding oxygen."],
+	"sticky_solenoid": ["electronics", "The oxygen solenoid was already sticking at the surface."],
+	"weak_battery": ["electronics", "The unit's battery was nearly flat."],
 	"dead_backup": ["lights", "The first backup light had a flat battery."],
 	"weak_primary": ["lights", "The primary light started with a nearly flat battery."],
 }
@@ -106,6 +108,10 @@ func add_fault(id: String) -> void:
 		"old_cells":
 			gas.cells[0].limit = 1.12
 			gas.cells[2].limit = 1.08
+		"sticky_solenoid":
+			gas.solenoid_worn = true
+		"weak_battery":
+			gas.battery = 11.0
 		"dead_backup":
 			lamps[1].minutes = 0.0
 		"weak_primary":
@@ -179,6 +185,16 @@ func set_power(on: bool) -> void:
 	gas.powered = on
 	if on:
 		done["electronics"] = true
+
+
+func replace_solenoid() -> void:
+	gas.solenoid_worn = false
+	_fix("sticky_solenoid")
+
+
+func replace_battery() -> void:
+	gas.battery = 600.0
+	_fix("weak_battery")
 
 
 func flush_oxygen() -> void:
@@ -280,6 +296,9 @@ func complete_all() -> void:
 				reseat_hoses()
 			"positive":
 				replace_seal()
+			"electronics":
+				replace_solenoid()
+				replace_battery()
 			"calibrate":
 				replace_cells()
 			"lights":

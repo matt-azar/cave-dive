@@ -11,7 +11,7 @@ const NOTES := {
 	"gases": "The tape on a cylinder is not a check. Put the analyzer on each one and read its pressure.\nBailout should be near 3000 psi. Oxygen and diluent should be above 1000.",
 	"negative": "Suck the loop down, close the mouthpiece before you let go of the breath, then watch the needle for %d seconds.",
 	"positive": "Blow the loop full, close the mouthpiece right away, then watch the needle for %d seconds.",
-	"electronics": "Turn the unit on. The three cells should roughly agree in air.",
+	"electronics": "Turn the unit on. A good battery reads 3.7 V or more. The three cells should roughly agree in air.\nFire the solenoid and listen: it should snap at once.",
 	"calibrate": "Fill the loop with oxygen, let the numbers settle, compare the cells, then calibrate.",
 	"valves": "Each valve is shut until you open it. The handle lies in line with the cylinder when open.",
 	"wing": "With the unit on your back, press each button. Every one should move gas and its gauge should hold.",
@@ -255,7 +255,21 @@ func open_station(id: String) -> void:
 			_add("Turn the unit on or off", func() -> void:
 				prep.set_power(not prep.gas.powered)
 				sound.light_switch()
-				_result.text = "Battery 3.9 V. Head-up light works." if prep.gas.powered else "Unit off.")
+				_result.text = "Battery %.1f V. Head-up light works." % prep.gas.battery_volts() if prep.gas.powered else "Unit off.")
+			_add("Fire the solenoid", func() -> void:
+				if not prep.gas.powered:
+					_result.text = "Nothing happens. The unit is off."
+				elif prep.gas.solenoid_worn:
+					_result.text = "A pause, then a dull click."
+				else:
+					sound.solenoid()
+					_result.text = "A sharp snap, right away.")
+			_add("Replace the battery", func() -> void:
+				prep.replace_battery()
+				_result.text = "Battery %.1f V." % prep.gas.battery_volts())
+			_add("Replace the solenoid", func() -> void:
+				prep.replace_solenoid()
+				_result.text = "New solenoid fitted.")
 		"calibrate":
 			_add("Fill the loop with oxygen", func() -> void:
 				prep.flush_oxygen()

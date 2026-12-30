@@ -19,6 +19,12 @@ func _ready() -> void:
 	_check(gasping.body.co2 > 0.35, "scrubber O-ring missing: breathless at %.0f breaths per minute" % gasping.body.breathing_rate())
 	_ends("loop leak", {"leak": 0.25}, "drowning", 5.0, 20.0)
 	_ends("bailed out and stayed", {"bailout": true}, "drowning", 15.0, 60.0)
+	_ends("solenoid stuck open", {"stuck": "open"}, "hyperoxia", 2.0, 30.0)
+	_ends("solenoid stuck shut", {"stuck": "shut"}, "hypoxia", 2.0, 20.0)
+	_ends("battery dies at 5 minutes", {"battery": 5.0}, "hypoxia", 8.0, 40.0)
+	var filling := _dive({"diluent_stuck": true})
+	_check(filling.gas.diluent.bar < 10.0, "diluent stuck open empties the cylinder")
+	_decompression()
 	_flush()
 	_prebreathe()
 	print("FAILED: %d" % failures if failures else "ALL PASSED")
@@ -51,6 +57,9 @@ func _dive(faults: Dictionary) -> Dictionary:
 	if faults.has("limited"):
 		gas.cells[0].limit = 1.15
 		gas.cells[1].limit = 1.12
+	gas.solenoid_stuck = faults.get("stuck", "")
+	gas.battery = faults.get("battery", 600.0)
+	gas.diluent_stuck = faults.has("diluent_stuck")
 	gas.set_bailout(faults.has("bailout"))
 	var out := {"gas": gas, "body": body, "cause": "", "low": 9.0, "high": 0.0, "minutes": 0.0}
 	body.blacked_out.connect(func(cause: String) -> void: out.cause = cause)
@@ -67,6 +76,27 @@ func _dive(faults: Dictionary) -> Dictionary:
 			out.high = maxf(out.high, gas.po2())
 	out.ok = body.conscious
 	return out
+
+
+## Dive computers give roughly 12 to 20 minutes without stops on air at 30 m.
+func _decompression() -> void:
+	var air := Decompression.new()
+	air.step(2.0, 30.0, 0.79)
+	_check(air.no_stop_minutes >= 10 and air.no_stop_minutes <= 22, "air at 30 m allows %d minutes without stops" % air.no_stop_minutes)
+	var loop := Decompression.new()
+	loop.step(2.0, 28.0, 1.0 - 1.3 / 3.8)
+	_check(loop.no_stop_minutes > 20, "the loop at 28 m allows %d" % loop.no_stop_minutes)
+	for i in 80 * 30:
+		loop.step(2.0, 28.0, 1.0 - 1.3 / 3.8)
+	print("      after 80 minutes: stop at %.0f m for %d min, %d min to surface, strain %.2f" % [loop.next_stop, loop.next_stop_minutes, loop.minutes_to_surface, loop.surface_strain()])
+	_check(loop.next_stop > 0.0 and loop.surface_strain() > 0.9, "80 minutes at 28 m needs stops")
+	var depth := 28.0
+	var minutes := 0.0
+	while depth > 0.0 and minutes < 200.0:
+		depth = maxf(depth - 0.3, loop.next_stop)
+		loop.step(2.0, depth, Decompression._planned_nitrogen(depth))
+		minutes += 2.0 / 60.0
+	_check(loop.surface_strain() <= loop.high_factor + 0.02, "doing the stops surfaces clean after %.0f min, strain %.2f" % [minutes, loop.surface_strain()])
 
 
 func _flush() -> void:

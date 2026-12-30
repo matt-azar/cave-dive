@@ -13,6 +13,7 @@ Space / C  add or vent wing gas
 Hold Tab  handset and gauges
 Q / E  add diluent / oxygen by hand
 Hold B  switch to bailout or back
+Hold 1 / 2 / 3  turn the oxygen / diluent / bailout valve
 F  primary light        G  backup lights
 Backspace  restart        F11  full screen        M  mute
 H  hide this help        Esc  pause and map"""
@@ -25,6 +26,7 @@ var readout := Label.new()
 var instruments: Instruments
 ## How far the bailout switch has been held, 0 to 1.
 var switching := 0.0
+var switching_text := ""
 
 var _prompt := Label.new()
 var _light := Panel.new()
@@ -76,7 +78,7 @@ func _process(delta: float) -> void:
 	var gas := diver.rebreather
 	_prompt.visible = not instruments.visible and diver.body.conscious
 	if switching > 0.0:
-		_prompt.text = "Switching to %s" % ("the loop" if gas.on_bailout else "bailout")
+		_prompt.text = switching_text
 	elif line_work.feel:
 		_prompt.text = line_work.feel
 	else:

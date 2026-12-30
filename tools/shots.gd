@@ -17,6 +17,8 @@ func _ready() -> void:
 		"prep_lights": _station.bind("lights"),
 		"prep_calibrate": _station.bind("calibrate"),
 		"handset": _handset,
+		"stops": _stops,
+		"prep_electronics": _station.bind("electronics"),
 		"reel": _reel,
 		"backup": _backup,
 		"debrief": _debrief,
@@ -100,6 +102,9 @@ func _station(id: String) -> void:
 	if id == "negative":
 		main.prep.loop_mbar = -36.0
 		main.prep.set_mouthpiece(true)
+	if id == "electronics":
+		main.prep.add_fault("weak_battery")
+		main.prep.set_power(true)
 	if id == "calibrate":
 		main.prep.set_power(true)
 		main.prep.flush_oxygen()
@@ -113,6 +118,15 @@ func _station(id: String) -> void:
 func _handset() -> void:
 	_place(CaveLayout.GALLERY[0], Vector3(0, -0.2, -1))
 	main.hud.instruments.visible = true
+	await _wait(3)
+
+
+func _stops() -> void:
+	_place(CaveLayout.GALLERY[0], Vector3(0, -0.2, -1))
+	main.hud.instruments.visible = true
+	await _wait(1)
+	for i in 60 * 30:
+		diver.deco.step(2.0, 28.0, 0.66)
 	await _wait(3)
 
 
