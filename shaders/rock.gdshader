@@ -16,6 +16,9 @@ varying float eye_distance;
 // Large color patches change slowly, so they are worked out per vertex to save texture reads.
 varying float iron_patch;
 varying float warm_patch;
+varying float caustic;
+
+#include "river.gdshaderinc"
 
 vec3 blend(vec3 n) {
 	vec3 w = pow(abs(n), vec3(5.0));
@@ -62,7 +65,16 @@ void fragment() {
 
 	float covered = smoothstep(0.50, 0.80, n.y + (grit.b - 0.5) * 0.35 - (big.w - 0.4) * 0.2);
 	ALBEDO = mix(rock, sand * mix(0.82, 1.06, grit.b), covered);
-	vec3 bump = mix(big.xyz * 0.65 + small.yzx * 0.3, vec3(grit.r - 0.5, 0.0, grit.g - 0.5), covered);
+	vec3 bump = mix(big.xyz * 0.65 + small.yzx * 0.3, vec3(grit.r - 0.5, 0.0, grit.g - 0.5) * 0.3, covered);
+	ALBEDO *= river_tint(world_pos);
+	caustic = 1.0;
+	if (world_pos.y > -9.0) {
+		// Ripples focus sunlight into a moving web of bright lines on the shallow floor.
+		float a = texture(limestone, world_pos.xz * 0.21 + TIME * vec2(0.011, 0.006)).b;
+		float b = texture(limestone, world_pos.zx * 0.17 - TIME * vec2(0.008, 0.012)).b;
+		float web = smoothstep(0.30, 0.62, min(a, b));
+		caustic = mix(1.0, 0.72 + 2.6 * web, exp(world_pos.y * 0.22) * (1.0 - 0.7 * river_side(world_pos.xz)));
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bump), 0.0)).xyz);
 	ROUGHNESS = mix(0.82, 0.97, covered);
 	SPECULAR = 0.2;
@@ -74,7 +86,7 @@ void light() {
 	vec3 path = exp(-absorb * eye_distance * 2.0);
 	if (LIGHT_IS_DIRECTIONAL) {
 		// Sunlight fades and turns blue on the way down.
-		path *= exp(vec3(0.16, 0.075, 0.065) * min(world_pos.y, 0.0));
+		path *= exp(vec3(0.16, 0.075, 0.065) * min(world_pos.y, 0.0)) * caustic;
 	}
 	DIFFUSE_LIGHT += facing * ATTENUATION * LIGHT_COLOR * path / PI;
 }

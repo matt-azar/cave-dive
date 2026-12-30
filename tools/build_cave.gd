@@ -34,11 +34,13 @@ func _init() -> void:
 		_fill_pillar(p[0], p[1], p[2])
 	var cave := Baked.new()
 	cave.chunks = _extract()
+	_scatter(cave)
 	var triangles := 0
 	for chunk in cave.chunks:
 		triangles += chunk.surface_get_array_index_len(0) / 3
 	var err := ResourceSaver.save(cave, OUT, ResourceSaver.FLAG_COMPRESS)
-	print("cave: %d triangles in %d chunks, save result %d" % [triangles, cave.chunks.size(), err])
+	print("cave: %d triangles in %d chunks, %d rocks, %d plates, save result %d" % [
+		triangles, cave.chunks.size(), cave.rocks.size(), cave.plates.size() / 2, err])
 	quit(0 if err == OK else 1)
 
 
@@ -115,6 +117,41 @@ func _fill_pillar(bottom: Vector3, top: Vector3, radius: float) -> void:
 				var r := radius * (1.0 + 0.3 * sin(p.y * 2.1) + 0.15 * sin(p.y * 5.3))
 				var i := _index(x, y, z)
 				field[i] = maxf(field[i], r - p.distance_to(near))
+
+
+## Lies loose rock on floors, in drifts, and keeps the tight passages clear.
+func _scatter(cave: Resource) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var drifts := FastNoiseLite.new()
+	drifts.seed = 3
+	drifts.frequency = 0.16
+	var cornflakes: Vector3 = Layout.PLACES.Cornflakes[0]
+	for chunk in cave.chunks:
+		var arrays: Array = chunk.surface_get_arrays(0)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in positions.size():
+			var at := positions[i]
+			var from_cornflakes := at.distance_to(cornflakes)
+			if from_cornflakes < 4.5 and normals[i].y < 0.5 and rng.randf() < 0.55 * (1.0 - from_cornflakes / 4.5):
+				cave.plates.append(at)
+				cave.plates.append(normals[i])
+			if normals[i].y < 0.7 or at.y > -1.0:
+				continue
+			var chance := clampf(drifts.get_noise_3dv(at) * 0.5 - 0.02, 0.0, 0.12)
+			if rng.randf() > chance or not _has_headroom(at):
+				continue
+			# Mostly gravel, with a few blocks.
+			cave.rocks.append(Vector4(at.x, at.y, at.z, 0.03 + 0.26 * pow(rng.randf(), 4.0)))
+
+
+func _has_headroom(at: Vector3) -> bool:
+	for up in [0.5, 0.9, 1.3]:
+		var g := Vector3i(((at + Vector3.UP * up - origin) / CELL).round())
+		if g.y >= dims.y or field[_index(g.x, g.y, g.z)] >= 0.0:
+			return false
+	return true
 
 
 func _extract() -> Array[ArrayMesh]:

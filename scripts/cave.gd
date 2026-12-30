@@ -25,6 +25,7 @@ func _ready() -> void:
 		var collider := CollisionShape3D.new()
 		collider.shape = shape
 		add_child(collider)
+	CaveRocks.scatter(self, BAKED, rock)
 	add_child(lines)
 	_add_log(Vector3(-1.9, -6.6, 0.6), Vector3(2.0, -5.0, 0.9), 0.22)
 	_add_sign(Vector3(-0.6, -17.6, -10.5), 0.0)

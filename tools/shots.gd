@@ -24,6 +24,13 @@ func _ready() -> void:
 		"silt_out": _silt_out,
 		"menu_backdrop": _menu_backdrop,
 		"pause_map": _pause_map,
+		"cave_start": _view.bind(Vector3(-5, -0.8, 0.6), Vector3(0, -2.5, 0)),
+		"cave_run": _view.bind(Vector3(-9, -0.7, 0.8), Vector3(-18, -2, 2)),
+		"cave_ear_up": _view.bind(Vector3(0, -11, -1.2), Vector3(0, 0, 0.3)),
+		"cave_gallery": _view.bind(Vector3(1, -19, -18), Vector3(2, -21, -30)),
+		"cave_cornflakes": _view.bind(Vector3(7.7, -25.3, -80), Vector3(9.2, -25.6, -85)),
+		"cave_junction": _view.bind(Vector3(11, -25.8, -90), Vector3(14, -27, -100)),
+		"cave_big_room": _view.bind(Vector3(54.5, -28, -165), Vector3(57, -30, -180)),
 	}
 	for title: String in scenes:
 		if args.size() > 1 and not title in args.slice(1):
@@ -59,6 +66,12 @@ func _wait(seconds: float) -> void:
 func _place(at: Vector3, toward: Vector3) -> void:
 	diver.look_toward(toward)
 	diver.place(Transform3D(diver.look_basis(), at))
+
+
+func _view(at: Vector3, target: Vector3) -> void:
+	_place(at, target - at)
+	diver.freeze = true
+	await _wait(1)
 
 
 ## Low over the Big Room floor, looking back at a trail left by flutter kicks.
