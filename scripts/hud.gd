@@ -15,7 +15,7 @@ Q / E  add diluent / oxygen by hand
 Hold B  switch to bailout or back
 F  primary light        G  backup lights
 Backspace  restart        F11  full screen        M  mute
-H  hide this help        Esc  free the mouse"""
+H  hide this help        Esc  pause and map"""
 
 var diver: Diver
 var line_work: LineWork

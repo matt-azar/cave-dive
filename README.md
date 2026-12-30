@@ -32,7 +32,7 @@ The console prints which graphics card the game is using. The frame rate is capp
 | Backspace | Restart |
 | H / M | Show or hide the help / mute |
 | F3 | True values, for tuning |
-| Esc | Free the mouse (click to recapture) |
+| Esc | Pause: map of the cave with your position, settings |
 | F11 | Full screen |
 
 ## How it behaves
@@ -49,6 +49,8 @@ The console prints which graphics card the game is using. The frame rate is capp
 - **Line work.** You carry a primary reel, two jump spools and a safety spool. Run the reel from open water to the gold line, and a spool across each gap to a side line.
 - **Silt.** A flutter kick washes down onto the floor and raises clouds that can take visibility to zero. A frog kick barely disturbs it. Touching or pulling on a silty floor also raises some. Clouds drift with the flow, so in this cave they follow you out.
 - **The gold line leads out.** Arrows point to the exit and give the distance in feet. Side lines start after a gap.
+
+The start and pause menus are in `menu/`. The map is drawn from `cave/cave_layout.gd`. To add a setting, add a row to `menu/settings.gd`.
 
 Tuning values are exported at the top of `scripts/diver.gd`.
 

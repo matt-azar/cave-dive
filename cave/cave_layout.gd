@@ -4,6 +4,8 @@ class_name CaveLayout
 ## Meters, with the water surface at y = 0. Inward is -Z.
 ## Each point is [position, half-width, half-height]. Run tools/build_cave.gd after edits.
 
+const TITLE := "Devil's system, Ginnie Springs, Florida"
+
 const START := Vector3(-5, -0.45, 0.6)
 const START_LOOK := Vector3(5, -1.5, -0.6)
 const EAR := Vector3(0, 0, 0)
@@ -130,6 +132,21 @@ const PASSAGES := {
 	"keyhole_bypass": [KEYHOLE_BYPASS, 0.7],
 	"eye": [EYE_PASSAGE, 0.5],
 	"run": [SPRING_RUN, 0.0],
+}
+
+## Names on the map: [position, text rows above (negative) or below the passage].
+const PLACES := {
+	"Eye": [EYE, -2.5],
+	"Ear": [EAR, 2.5],
+	"Gallery": [Vector3(1, -18.5, -16), 3.0],
+	"Lips": [Vector3(5, -24.6, -61), -2.0],
+	"Keyhole": [Vector3(7, -25.3, -76.5), 2.0],
+	"Cornflakes": [Vector3(9, -25.6, -84), -2.5],
+	"Junction Room": [Vector3(12, -26, -93), 3.5],
+	"Hill 400": [Vector3(0, -28, -136), -1.5],
+	"Bone Room": [Vector3(44, -27.5, -136), -1.7],
+	"White Room": [Vector3(61, -27, -125), 2.0],
+	"Big Room": [Vector3(57, -27.5, -180), 2.5],
 }
 
 ## Rock left standing: [bottom, top, radius].

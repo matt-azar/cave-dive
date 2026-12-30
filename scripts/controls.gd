@@ -20,7 +20,7 @@ const KEYS := {
 	"handset": [KEY_TAB],
 	"readout": [KEY_F3],
 	"help": [KEY_H],
-	"release_mouse": [KEY_ESCAPE],
+	"pause": [KEY_ESCAPE],
 	"fullscreen": [KEY_F11],
 }
 

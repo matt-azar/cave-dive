@@ -171,14 +171,6 @@ func _make_station() -> Control:
 func _make_footer() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	var mode := Button.new()
-	mode.focus_mode = Control.FOCUS_NONE
-	var show_mode := func() -> void: mode.text = "Oxygen control: %s" % ("manual" if Settings.of("manual_po2") else "automatic")
-	show_mode.call()
-	mode.pressed.connect(func() -> void:
-		Settings.change("manual_po2", not Settings.of("manual_po2"))
-		show_mode.call())
-	row.add_child(mode)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)

@@ -89,8 +89,11 @@ func _spot(angle: float, energy: float, distance: float, edge: float, shadows: b
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		diver.look_yaw = wrapf(diver.look_yaw - event.relative.x * mouse_sensitivity, -PI, PI)
-		diver.look_pitch = clampf(diver.look_pitch - event.relative.y * mouse_sensitivity, -1.45, 1.45)
+		var turn: Vector2 = event.relative * mouse_sensitivity * Settings.of("look_speed")
+		if Settings.of("invert_look"):
+			turn.y = -turn.y
+		diver.look_yaw = wrapf(diver.look_yaw - turn.x, -PI, PI)
+		diver.look_pitch = clampf(diver.look_pitch - turn.y, -1.45, 1.45)
 
 
 func _process(delta: float) -> void:

@@ -22,6 +22,8 @@ func _ready() -> void:
 		"debrief": _debrief,
 		"silt_trail": _silt_trail,
 		"silt_out": _silt_out,
+		"menu_backdrop": _menu_backdrop,
+		"pause_map": _pause_map,
 	}
 	for title: String in scenes:
 		if args.size() > 1 and not title in args.slice(1):
@@ -130,3 +132,19 @@ func _debrief() -> void:
 	diver.body._starved = 0.7
 	diver.rebreather.loop_inert = 18.0
 	await _wait(20)
+
+
+## The start menu picture. Save it as menu/backdrop.jpg.
+func _menu_backdrop() -> void:
+	var at := Vector3(0.6, -17.6, -12.5)
+	_place(at, Vector3(2, -20.5, -27) - at)
+	await _wait(1)
+
+
+## The pause menu with the diver in the White Room squeeze.
+func _pause_map() -> void:
+	_place(Vector3(52.5, -27.35, -129.8), Vector3(56, -27.2, -127.8) - Vector3(52.5, -27.35, -129.8))
+	await _wait(0.5)
+	main.menus._open()
+	# Draw every frame, or waiting for frames would never end.
+	OS.low_processor_usage_mode = false

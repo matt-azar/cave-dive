@@ -13,6 +13,7 @@ var line_work := LineWork.new(cave.lines, diver)
 var water := CaveWater.new(view)
 var hud := Hud.new(diver, line_work)
 var sound := DiveAudio.new(diver)
+var menus := Menus.new(diver)
 var prep: PreDive
 var dive_log: DiveLog
 
@@ -44,6 +45,7 @@ func _ready() -> void:
 	dive_log = DiveLog.new(self)
 	dive_log.prep = prep
 	_start_prep()
+	add_child(menus)
 
 
 func _start_prep() -> void:
@@ -81,7 +83,7 @@ func _on_blackout(cause: String) -> void:
 		hud.visible = true
 	for lamp in view.lamps():
 		lamp.on = false
-	await get_tree().create_timer(4.0).timeout
+	await get_tree().create_timer(4.0, false).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var story := dive_log.explain(cause)
 	hud.show_debrief(story[0], story[1], dive_log.surface_mistakes(), dive_log.events)
@@ -121,16 +123,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("mute"):
 		AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 	elif event.is_action_pressed("restart"):
-		get_tree().reload_current_scene()
-	elif event.is_action_pressed("fullscreen"):
-		var window := get_window()
-		window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		menus.restart()
 	elif _panel or not diver.body.conscious:
 		return
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("light"):
 		view.primary.on = not view.primary.on
 		sound.light_switch()
