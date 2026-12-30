@@ -30,7 +30,9 @@ void fragment() {
 	float window = smoothstep(0.62, 0.74, up);
 	vec3 sky = mix(vec3(0.45, 0.72, 0.66), vec3(0.85, 0.98, 1.0), smoothstep(0.7, 1.0, up));
 	float near = exp(-0.05 * distance(world_pos, CAMERA_POSITION_WORLD));
-	ALBEDO = mix(vec3(0.12, 0.34, 0.33), sky * 1.3, window) * mix(0.35, 1.0, near);
+	// Outside the window the surface mirrors the bright sand, broken up by the waves.
+	float glint = clamp(0.9 + (slope.x + slope.y) * 3.2, 0.5, 1.6);
+	ALBEDO = mix(vec3(0.12, 0.34, 0.33) * glint, sky * 1.3, window) * mix(0.35, 1.0, near);
 	float light = dot(ALBEDO, vec3(0.33));
 	ALBEDO = mix(ALBEDO, light * vec3(1.35, 0.68, 0.20), river_side(world_pos.xz) * 0.9);
 }

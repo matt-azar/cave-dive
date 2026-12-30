@@ -1,6 +1,7 @@
 extends Node
 ## Measures frame times at fixed places in the cave, then the cost of each effect:
 ##   godot --path . res://tools/benchmark.tscn
+## Add -- quick to measure only the surface and the gallery, in about 10 seconds.
 ## It does not capture the mouse, and closes by itself after about 40 seconds.
 
 const PLACES := {
@@ -29,9 +30,14 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	print("window %s, 3D scale %.2f" % [get_window().size, get_viewport().scaling_3d_scale])
 	print("%-22s %6s %8s %8s %8s %9s %9s" % ["", "fps", "worst ms", "gpu ms", "draw ms", "script ms", "physics ms"])
-	for place in PLACES:
+	var quick := "quick" in OS.get_cmdline_user_args()
+	print("display %s, v-sync mode %d" % [DisplayServer.get_name(), DisplayServer.window_get_vsync_mode()])
+	for place: String in ["surface", "gallery"] if quick else PLACES.keys():
 		_go(place)
 		await _measure(place, 3.0)
+	if quick:
+		get_tree().quit()
+		return
 	_go("gallery")
 	var world: Environment = get_viewport().world_3d.environment
 	var beam: SpotLight3D = game.view.primary.get_child(0)

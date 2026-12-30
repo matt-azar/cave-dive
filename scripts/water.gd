@@ -91,6 +91,6 @@ func _process(_delta: float) -> void:
 	_river.visible = day > 0.0
 	# Eyes adjust to daylight, which also makes the dive light look weak near the surface.
 	environment.tonemap_exposure = lerpf(1.45, 0.66, day)
-	environment.ambient_light_energy = 0.012 + day * 0.35
-	environment.fog_light_color = Color(0.003, 0.012, 0.016).lerp(Color(0.13, 0.46, 0.54), day).lerp(Color(0.24, 0.10, 0.025), river)
+	environment.ambient_light_energy = 0.012 + day * 0.9
+	environment.fog_light_color = Color(0.003, 0.012, 0.016).lerp(Color(0.13, 0.46, 0.54), day).lerp(Color(0.34, 0.16, 0.045), river)
 	environment.fog_density = lerpf(lerpf(0.026, 0.035, day), 0.32, river)
