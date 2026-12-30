@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cl7vrfa7iwlwo"
-path="res://.godot/imported/scrape.wav-4318f00630e03e6fc781965827b7dada.sample"
+uid="uid://b50b8ywsinemf"
+path="res://.godot/imported/solenoid_1.wav-dbb4ab9e5f4c53ed215ddd15ec5eb70a.sample"
 
 [deps]
 
-source_file="res://sounds/scrape.wav"
-dest_files=["res://.godot/imported/scrape.wav-4318f00630e03e6fc781965827b7dada.sample"]
+source_file="res://audio/sounds/solenoid_1.wav"
+dest_files=["res://.godot/imported/solenoid_1.wav-dbb4ab9e5f4c53ed215ddd15ec5eb70a.sample"]
 
 [params]
 

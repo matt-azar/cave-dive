@@ -4,6 +4,7 @@ extends Node3D
 var diver := Diver.new()
 var view := DiverView.new(diver)
 var hud := Hud.new(diver)
+var sound := DiveAudio.new(diver)
 
 
 func _ready() -> void:
@@ -20,8 +21,8 @@ func _ready() -> void:
 	add_child(view)
 	add_child(CaveWater.new(view))
 	add_child(Motes.new(view))
-	add_child(ContactSound.new(diver))
 	add_child(hud)
+	add_child(sound)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -41,6 +42,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("light"):
 		view.light.visible = not view.light.visible
+		sound.light_switch()
+	elif event.is_action_pressed("mute"):
+		AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 	elif event.is_action_pressed("help"):
 		hud.help.visible = not hud.help.visible
 	elif event.is_action_pressed("readout"):

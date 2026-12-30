@@ -11,6 +11,7 @@ const KEYS := {
 	"inflate": [KEY_SPACE],
 	"vent": [KEY_C, KEY_CTRL],
 	"light": [KEY_F],
+	"mute": [KEY_M],
 	"restart": [KEY_BACKSPACE],
 	"readout": [KEY_TAB],
 	"help": [KEY_H],
