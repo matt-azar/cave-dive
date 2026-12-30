@@ -1,45 +1,146 @@
 class_name CaveLayout
-## Shape of the prototype cave. Depth is -y in meters, with the water surface at y = 0.
-## Each point is [position, half-width, half-height]. Re-run tools/build_cave.gd after edits.
+## Approximation of the first 800 ft of the Devil's system at Ginnie Springs, Florida.
+## Sources, and what is invented, are listed in cave/SOURCES.md.
+## Meters, with the water surface at y = 0. Inward is -Z.
+## Each point is [position, half-width, half-height]. Run tools/build_cave.gd after edits.
 
-const START := Vector3(0, -6, 1)
+const START := Vector3(-5, -0.45, 0.6)
+const START_LOOK := Vector3(5, -1.5, -0.6)
+const EAR := Vector3(0, 0, 0)
+const EYE := Vector3(-18, 0, 2)
 
+## Shared points, so that passages meet exactly.
+const GALLERY := [Vector3(1, -18.5, -16), 4.5, 4.0]
+const BREAKDOWN := [Vector3(6, -25, -70), 2.8, 1.6]
+const JUNCTION := [Vector3(12, -26, -93), 4.2, 2.4]
+const HILL_400 := [Vector3(15, -27, -122), 2.0, 3.0]
+const BONE_ROOM := [Vector3(44, -27.5, -136), 4.5, 2.4]
+const REJOIN := [Vector3(36, -29, -243), 3.0, 2.3]
+
+## Main line, from the Ear's surface inward.
 const MAIN := [
-	[Vector3(0, -6, 0), 5.0, 3.0],
-	[Vector3(0, -7, -6), 4.5, 3.0],
-	[Vector3(0, -9, -12), 2.5, 1.8],
-	[Vector3(1, -13, -17), 1.8, 1.8],
-	[Vector3(3, -17, -21), 1.7, 1.7],
-	[Vector3(6, -19, -27), 2.5, 1.5],
-	[Vector3(12, -20, -32), 3.5, 2.0],
-	[Vector3(19, -20.5, -35), 1.8, 1.1],
-	[Vector3(24, -21, -38), 1.2, 0.75],
-	[Vector3(27, -21.2, -40), 0.8, 0.5],
-	[Vector3(29, -21.4, -41.5), 0.72, 0.45],
-	[Vector3(31, -21.3, -43), 0.9, 0.52],
-	[Vector3(34, -21.5, -46), 2.0, 1.2],
-	[Vector3(40, -23, -52), 6.0, 4.5],
-	[Vector3(44, -25, -57), 6.0, 5.0],
+	[Vector3(0, 0.4, 0), 3.2, 1.6],
+	[Vector3(0, -3, 0), 2.4, 2.0],
+	[Vector3(0, -8, -0.5), 1.6, 2.0],
+	[Vector3(0, -13, -2), 1.6, 2.0],
+	[Vector3(0, -16.5, -7), 2.6, 2.4],
+	GALLERY,
+	[Vector3(2, -20, -27), 3.4, 3.0],
+	[Vector3(3, -22, -40), 3.0, 2.5],
+	[Vector3(4, -23.5, -54), 3.2, 1.8],
+	[Vector3(5, -24.6, -61), 2.4, 0.55], # The Lips
+	[Vector3(5.3, -25, -65), 2.4, 0.5],
+	BREAKDOWN,
+	[Vector3(7, -25.3, -76.5), 0.66, 0.8], # The Keyhole
+	[Vector3(7.5, -25.4, -79), 0.8, 0.9],
+	[Vector3(9, -25.6, -84), 1.5, 0.75], # The Cornflakes
+	[Vector3(10, -25.8, -87), 1.5, 0.75],
+	JUNCTION,
+	[Vector3(14, -26.5, -108), 2.2, 2.6],
+	HILL_400,
+	[Vector3(17, -27.5, -140), 1.8, 3.0],
+	[Vector3(16, -28, -160), 1.8, 2.6],
+	[Vector3(18, -28.5, -183), 2.0, 2.6],
+	[Vector3(24, -29, -205), 2.2, 2.4],
+	[Vector3(30, -29, -225), 2.4, 2.2],
+	REJOIN,
+	[Vector3(38, -29.2, -252), 2.4, 1.6],
+	[Vector3(39, -29.4, -258), 1.2, 0.9], # The model ends here; the real cave goes on.
 ]
 
-## Side passage off the junction chamber that pinches out.
-const DEAD_END := [
-	[Vector3(12, -20, -32), 2.0, 1.5],
-	[Vector3(10, -21, -39), 1.5, 1.0],
-	[Vector3(6, -22, -45), 1.1, 0.8],
-	[Vector3(3, -22.5, -49), 0.9, 0.6],
+## Right line: Bone Room and Big Room, rejoining the main line.
+const RIGHT := [
+	JUNCTION,
+	[Vector3(20, -26.5, -98), 1.7, 1.2],
+	[Vector3(30, -27, -108), 1.6, 1.4],
+	[Vector3(38, -27.5, -122), 2.4, 1.6],
+	BONE_ROOM,
+	[Vector3(50, -28, -150), 2.0, 1.5],
+	[Vector3(54, -27.5, -162), 5.0, 3.6],
+	[Vector3(57, -27.5, -180), 5.5, 4.0],
+	[Vector3(56, -28, -200), 5.0, 3.6],
+	[Vector3(52, -28.5, -214), 2.2, 1.6],
+	[Vector3(44, -29, -230), 1.8, 1.4],
+	REJOIN,
 ]
+
+const WHITE_ROOM := [
+	BONE_ROOM,
+	[Vector3(50, -27.3, -131), 0.8, 0.5],
+	[Vector3(55, -27.2, -128), 0.7, 0.45],
+	[Vector3(61, -27, -125), 3.0, 1.8],
+]
+
+const HILL := [
+	HILL_400,
+	[Vector3(8, -27.5, -128), 1.6, 1.6],
+	[Vector3(0, -28, -136), 1.6, 1.5],
+	[Vector3(-6, -28.5, -146), 1.6, 1.5],
+	[Vector3(-9, -28.7, -152), 1.0, 0.8],
+]
+
+const KEYHOLE_BYPASS := [
+	BREAKDOWN,
+	[Vector3(3.6, -25.5, -74), 0.9, 0.7],
+	[Vector3(3.8, -25.6, -80), 0.9, 0.7],
+	[Vector3(9, -25.6, -84), 1.5, 0.75],
+]
+
+## The Eye: basin, 30 ft room, sloping bedding plane, 50 ft room, tight link to the Ear.
+const EYE_PASSAGE := [
+	[Vector3(-18, 0.4, 2), 3.2, 1.6],
+	[Vector3(-18, -3, 2), 3.0, 2.2],
+	[Vector3(-18, -5.6, 1), 1.2, 1.0],
+	[Vector3(-17.5, -8.6, -3), 3.0, 1.3],
+	[Vector3(-14, -12, -7), 1.8, 0.6],
+	[Vector3(-10, -15.2, -11), 2.6, 1.3],
+	[Vector3(-6, -16.5, -14), 0.8, 0.52],
+	[Vector3(-3, -17.5, -15.5), 1.0, 0.7],
+	GALLERY,
+]
+
+const SPRING_RUN := [
+	[Vector3(-18, -0.2, 2), 2.6, 1.3],
+	[Vector3(0, -0.2, 0), 2.6, 1.3],
+]
+
+## Outflow at each MAIN point. It splits where the Eye, bypass and right line branch off.
+const MAIN_FLOW := [
+	1.5, 1.5, 1.5, 1.5, 1.5, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 1.2, 1.2,
+	2.0, 2.0, 2.0, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 2.0, 2.0, 2.0,
+]
+
+## Permanent lines: the gold main line starts 100 ft in. Branch lines start after a gap
+## that the diver has to bridge with a jump spool.
+const LINES := [
+	["main", 32.0, Color(0.95, 0.68, 0.12)],
+	["right", 6.0, Color(0.9, 0.9, 0.88)],
+	["hill_400", 4.0, Color(0.9, 0.9, 0.88)],
+	["white_room", 6.0, Color(0.9, 0.9, 0.88)],
+]
+
+## Every passage with its outflow in cubic meters per second.
+const PASSAGES := {
+	"main": [MAIN, 2.0],
+	"right": [RIGHT, 0.7],
+	"white_room": [WHITE_ROOM, 0.05],
+	"hill_400": [HILL, 0.4],
+	"keyhole_bypass": [KEYHOLE_BYPASS, 0.7],
+	"eye": [EYE_PASSAGE, 0.5],
+	"run": [SPRING_RUN, 0.0],
+}
 
 ## Rock left standing: [bottom, top, radius].
 const PILLARS := [
-	[Vector3(-2.2, -10, -5), Vector3(-1.8, -3, -5.5), 0.5],
-	[Vector3(13.5, -23, -31), Vector3(13, -17, -31.5), 0.45],
-	[Vector3(39, -29, -54), Vector3(40, -17, -55), 0.9],
-	[Vector3(45, -31, -53), Vector3(44.5, -25.5, -53.5), 1.3],
+	[Vector3(4.6, -27, -70.5), Vector3(4.8, -25.3, -70.3), 0.7],
+	[Vector3(7.8, -27, -71), Vector3(7.6, -25.6, -71.2), 0.6],
+	[Vector3(16.6, -31, -196), Vector3(21.9, -24, -196.5), 0.5],
+	[Vector3(59, -33, -186), Vector3(59.5, -28.5, -186), 1.4],
+	[Vector3(42, -31, -139), Vector3(42.3, -28.3, -139), 0.9],
 ]
 
 
-## Evenly spaced samples along a passage as Vector3 + half-width + half-height.
+## Samples along a passage as [position, half-width, half-height].
 static func samples(points: Array, spacing := 0.3) -> Array:
 	var out := []
 	for i in points.size() - 1:

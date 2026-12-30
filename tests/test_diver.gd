@@ -3,12 +3,16 @@ extends Node3D
 ##   godot --headless --fixed-fps 60 --path . res://tests/test_diver.tscn
 
 var failures := 0
+var cave: Cave
 
 
 func _ready() -> void:
 	Engine.max_fps = 0
 	await _buoyancy()
 	await _speeds()
+	cave = Cave.new()
+	add_child(cave)
+	await _flow()
 	await _cave_run()
 	await _squeeze_blocks_turning()
 	print("FAILED: %d" % failures if failures else "ALL PASSED")
@@ -69,16 +73,47 @@ func _speeds() -> void:
 	_check(results[true] > 0.7 and results[true] < 1.1, "flutter kick swims at %.2f m/s" % results[true])
 
 
+func _flow() -> void:
+	var lips: Vector3 = CaveLayout.MAIN[10][0]
+	var room: Vector3 = CaveLayout.MAIN[5][0]
+	_check(cave.flow.at(lips).z > 0.3, "the Lips blow outward at %.2f m/s" % cave.flow.at(lips).length())
+	_check(cave.flow.at(room).length() < 0.15, "the gallery is gentle at %.2f m/s" % cave.flow.at(room).length())
+	var moved := {}
+	for mode in ["drift", "frog", "pull"]:
+		var diver := _spawn(lips)
+		diver.flow = cave.flow
+		diver.look_toward(Vector3(0.05, 0, -1))
+		diver.kick = 0.0 if mode == "drift" else 1.0
+		diver.pull = mode == "pull"
+		await _wait(5)
+		moved[mode] = lips.z - diver.position.z
+		diver.free()
+	_check(moved.drift < -0.5, "drifts out of the Lips (%.1f m in 5 s)" % moved.drift)
+	_check(moved.pull > moved.frog + 0.5 and moved.pull > 0.5, "pulling beats frog kicks there (%.1f m against %.1f m)" % [moved.pull, moved.frog])
+
+
 func _cave_run() -> void:
-	add_child(Cave.new())
-	var path := CaveLayout.samples(CaveLayout.MAIN, 1.0).map(func(s): return s[0])
-	var diver := _spawn(CaveLayout.START)
-	var seconds := await _swim(diver, path, 600.0)
-	_check(seconds > 0.0, "swims start to final chamber, squeeze included (%.0f s)" % seconds)
-	path.reverse()
-	seconds = await _swim(diver, path, 600.0)
-	_check(seconds > 0.0, "turns around and swims back out (%.0f s)" % seconds)
-	diver.free()
+	var routes := {
+		"surface to 800 ft on the main line": [CaveLayout.MAIN.slice(0, 25), false],
+		"back out along the right line": [CaveLayout.RIGHT, true],
+		"White Room": [CaveLayout.WHITE_ROOM, false],
+		"Hill 400": [CaveLayout.HILL, false],
+		"keyhole bypass": [CaveLayout.KEYHOLE_BYPASS, true],
+		"gallery to the Eye and the surface": [CaveLayout.EYE_PASSAGE, true],
+	}
+	for route in routes:
+		var path := CaveLayout.samples(routes[route][0], 1.0).map(func(s): return s[0])
+		if routes[route][1]:
+			path.reverse()
+		# The first and last samples of the springs are above the water.
+		path = path.filter(func(p): return p.y < -0.5)
+		var diver := _spawn(path[0])
+		diver.flow = cave.flow
+		diver.look_toward(path[2] - path[0])
+		diver.basis = diver.look_basis()
+		var seconds := await _swim(diver, path, 1500.0)
+		_check(seconds > 0.0, "swims %s (%.0f s)" % [route, seconds])
+		diver.free()
 
 
 ## Follows waypoints using only the player's inputs. Returns seconds taken, or -1.
@@ -94,6 +129,7 @@ func _swim(diver: Diver, path: Array, limit: float) -> float:
 		diver.look_toward(to)
 		diver.limit_neck()
 		diver.kick = 1.0 if (-diver.global_basis.z).angle_to(to) < 0.9 else 0.0
+		diver.pull = diver.current.length() > 0.2
 		var wanted := clampf(to.y * 0.4, -0.3, 0.3)
 		var correction := wanted - diver.linear_velocity.y - diver.buoyancy.force(diver.depth()) * 0.01
 		diver.inflate = correction > 0.05
@@ -104,11 +140,11 @@ func _swim(diver: Diver, path: Array, limit: float) -> float:
 
 
 func _squeeze_blocks_turning() -> void:
-	var middle: Vector3 = CaveLayout.MAIN[10][0]
-	var ahead: Vector3 = (CaveLayout.MAIN[11][0] - CaveLayout.MAIN[9][0]).normalized()
+	var middle: Vector3 = CaveLayout.WHITE_ROOM[2][0]
+	var ahead: Vector3 = (CaveLayout.WHITE_ROOM[3][0] - CaveLayout.WHITE_ROOM[1][0]).normalized()
 	var turned := {}
 	for place in ["squeeze", "chamber"]:
-		var diver := _spawn(middle if place == "squeeze" else CaveLayout.MAIN[13][0])
+		var diver := _spawn(middle if place == "squeeze" else CaveLayout.BONE_ROOM[0])
 		diver.look_toward(ahead)
 		diver.global_basis = diver.look_basis()
 		await _wait(0.5)

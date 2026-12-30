@@ -4,14 +4,14 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform vec3 light_pos;
 uniform vec3 light_dir;
+uniform vec3 drift;
 uniform float light_on = 1.0;
 uniform float box_size = 5.0;
 
 varying float glow;
 
 void vertex() {
-	vec3 drift = vec3(0.02, -0.012, 0.015) * TIME;
-	vec3 center = mod(INSTANCE_CUSTOM.xyz * box_size + drift - CAMERA_POSITION_WORLD, box_size)
+	vec3 center = mod(INSTANCE_CUSTOM.xyz * box_size + drift + vec3(0.02, -0.012, 0.015) * TIME - CAMERA_POSITION_WORLD, box_size)
 			- box_size * 0.5 + CAMERA_POSITION_WORLD;
 	float size = mix(0.002, 0.006, INSTANCE_CUSTOM.w);
 	vec3 right = INV_VIEW_MATRIX[0].xyz;

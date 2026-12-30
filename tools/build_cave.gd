@@ -3,27 +3,42 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/build_cave.gd
 
 const Layout := preload("res://cave/cave_layout.gd")
+const Baked := preload("res://cave/cave_mesh.gd")
 const CELL := 0.25
+const CHUNK := 24.0
+## The mesh is cut open here, just above the water, so the springs have no lid.
+const TOP := 0.6
 const OUT := "res://cave/cave_mesh.res"
 
 var dims: Vector3i
 var origin: Vector3
 var field := PackedFloat32Array()
 var rough := PackedFloat32Array()
+var touched := PackedInt32Array()
 
 
 func _init() -> void:
-	var passages := [Layout.samples(Layout.MAIN), Layout.samples(Layout.DEAD_END)]
+	var passages := []
+	for key in Layout.PASSAGES:
+		passages.append(Layout.samples(Layout.PASSAGES[key][0]))
 	_allocate(passages)
 	for passage in passages:
+		var last := Vector3.INF
 		for s in passage:
-			_carve(s[0], s[1], s[2])
+			# Small passages need closely spaced samples; big rooms do not.
+			if last.distance_to(s[0]) >= minf(s[1], s[2]) * 0.3 or s == passage[-1]:
+				_carve(s[0], s[1], s[2])
+				last = s[0]
 	_roughen()
 	for p in Layout.PILLARS:
 		_fill_pillar(p[0], p[1], p[2])
-	var mesh := _extract()
-	var err := ResourceSaver.save(mesh, OUT, ResourceSaver.FLAG_COMPRESS)
-	print("cave: %d triangles, save result %d" % [mesh.surface_get_array_index_len(0) / 3, err])
+	var cave := Baked.new()
+	cave.chunks = _extract()
+	var triangles := 0
+	for chunk in cave.chunks:
+		triangles += chunk.surface_get_array_index_len(0) / 3
+	var err := ResourceSaver.save(cave, OUT, ResourceSaver.FLAG_COMPRESS)
+	print("cave: %d triangles in %d chunks, save result %d" % [triangles, cave.chunks.size(), err])
 	quit(0 if err == OK else 1)
 
 
@@ -34,6 +49,7 @@ func _allocate(passages: Array) -> void:
 			var r := Vector3(s[1], s[2], s[1]) * 1.5 + Vector3.ONE
 			box = box.merge(AABB(s[0] - r, r * 2.0))
 	origin = box.position
+	box.end.y = TOP
 	dims = Vector3i((box.size / CELL).ceil()) + Vector3i.ONE
 	field.resize(dims.x * dims.y * dims.z)
 	field.fill(1.0)
@@ -65,6 +81,8 @@ func _carve(center: Vector3, half_width: float, half_height: float) -> void:
 				d = maxf(d, floor_y - p.y)
 				var i := _index(x, y, z)
 				if d < field[i]:
+					if field[i] == 1.0:
+						touched.append(i)
 					field[i] = d
 					rough[i] = clampf((small - 0.45) * 0.45, 0.03, 0.7)
 
@@ -74,13 +92,16 @@ func _roughen() -> void:
 	noise.seed = 7
 	noise.frequency = 0.22
 	noise.fractal_octaves = 3
-	for z in dims.z:
-		for y in dims.y:
-			for x in dims.x:
-				var i := _index(x, y, z)
-				if field[i] < 1.0:
-					var p := origin + Vector3(x, y * 1.8, z) * CELL
-					field[i] += noise.get_noise_3dv(p) * rough[i]
+	for i in touched:
+		var g := _coords(i)
+		var p := origin + Vector3(g.x, g.y * 1.8, g.z) * CELL
+		# Limestone dissolves in layers, which leaves ledges along the bedding planes.
+		var layer := noise.get_noise_3d(p.x * 0.25, p.y * 3.2, p.z * 0.25)
+		field[i] += (noise.get_noise_3dv(p) + 0.45 * smoothstep(-0.2, 0.2, layer) - 0.22) * rough[i]
+
+
+func _coords(i: int) -> Vector3i:
+	return Vector3i(i % dims.x, (i / dims.x) % dims.y, i / (dims.x * dims.y))
 
 
 func _fill_pillar(bottom: Vector3, top: Vector3, radius: float) -> void:
@@ -96,70 +117,85 @@ func _fill_pillar(bottom: Vector3, top: Vector3, radius: float) -> void:
 				field[i] = maxf(field[i], r - p.distance_to(near))
 
 
-func _extract() -> ArrayMesh:
-	var corner: Array[Vector3i] = []
+func _extract() -> Array[ArrayMesh]:
+	var offsets := PackedInt32Array()
+	var corner := PackedVector3Array()
 	for c in 8:
-		corner.append(Vector3i(c & 1, (c >> 1) & 1, (c >> 2) & 1))
+		var o := Vector3i(c & 1, (c >> 1) & 1, (c >> 2) & 1)
+		corner.append(Vector3(o))
+		offsets.append(_index(o.x, o.y, o.z))
 	var edges := []
 	for a in 8:
 		for bit in [1, 2, 4]:
 			if not a & bit:
 				edges.append([a, a | bit])
 
-	var cell_vertex := {}
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
+	var position := {}
+	var normal := {}
 	var values := PackedFloat32Array()
 	values.resize(8)
-	for z in dims.z - 1:
-		for y in dims.y - 1:
-			for x in dims.x - 1:
-				var inside := 0
-				for c in 8:
-					var o := corner[c]
-					values[c] = field[_index(x + o.x, y + o.y, z + o.z)]
-					if values[c] < 0.0:
-						inside += 1
-				if inside == 0 or inside == 8:
-					continue
-				var total := Vector3.ZERO
-				var count := 0
-				for e in edges:
-					var va := values[e[0]]
-					var vb := values[e[1]]
-					if (va < 0.0) != (vb < 0.0):
-						total += Vector3(corner[e[0]]).lerp(Vector3(corner[e[1]]), va / (va - vb))
-						count += 1
-				var gradient := Vector3.ZERO
-				for c in 8:
-					gradient += (Vector3(corner[c]) - Vector3.ONE * 0.5) * values[c]
-				cell_vertex[_index(x, y, z)] = vertices.size()
-				vertices.append(origin + (Vector3(x, y, z) + total / count) * CELL)
-				# The surface faces the water, where the field is lower.
-				normals.append(-gradient.normalized())
+	for i in touched:
+		var g := _coords(i)
+		if g.x >= dims.x - 1 or g.y >= dims.y - 1 or g.z >= dims.z - 1:
+			continue
+		var inside := 0
+		for c in 8:
+			values[c] = field[i + offsets[c]]
+			if values[c] < 0.0:
+				inside += 1
+		if inside == 0 or inside == 8:
+			continue
+		var total := Vector3.ZERO
+		var count := 0
+		for e in edges:
+			var va := values[e[0]]
+			var vb := values[e[1]]
+			if (va < 0.0) != (vb < 0.0):
+				total += corner[e[0]].lerp(corner[e[1]], va / (va - vb))
+				count += 1
+		var gradient := Vector3.ZERO
+		for c in 8:
+			gradient += (corner[c] - Vector3.ONE * 0.5) * values[c]
+		position[i] = origin + (Vector3(g) + total / count) * CELL
+		# The surface faces the water, where the field is lower.
+		normal[i] = -gradient.normalized()
 
+	var chunks := {}
 	var step := [1, dims.x, dims.x * dims.y]
-	for z in range(1, dims.z - 1):
-		for y in range(1, dims.y - 1):
-			for x in range(1, dims.x - 1):
-				var i := _index(x, y, z)
-				var here := field[i] < 0.0
-				for axis in 3:
-					if here == (field[i + step[axis]] < 0.0):
-						continue
-					var u: int = step[(axis + 1) % 3]
-					var v: int = step[(axis + 2) % 3]
-					var q := [cell_vertex[i], cell_vertex[i - u], cell_vertex[i - u - v], cell_vertex[i - v]]
-					if here:
-						q.reverse()
-					indices.append_array([q[0], q[2], q[1], q[0], q[3], q[2]])
+	for i in touched:
+		var here := field[i] < 0.0
+		for axis in 3:
+			var other: int = i + step[axis]
+			if other >= field.size() or here == (field[other] < 0.0):
+				continue
+			var u: int = step[(axis + 1) % 3]
+			var v: int = step[(axis + 2) % 3]
+			var q := [i, i - u, i - u - v, i - v]
+			if not q.all(func(cell): return position.has(cell)):
+				continue
+			if here:
+				q.reverse()
+			var key := Vector3i((position[i] / CHUNK).floor())
+			if not chunks.has(key):
+				chunks[key] = {}
+				chunks[key].slots = {}
+				chunks[key].cells = []
+				chunks[key].indices = PackedInt32Array()
+			var chunk: Dictionary = chunks[key]
+			for n in [0, 2, 1, 0, 3, 2]:
+				if not chunk.slots.has(q[n]):
+					chunk.slots[q[n]] = chunk.cells.size()
+					chunk.cells.append(q[n])
+				chunk.indices.append(chunk.slots[q[n]])
 
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	var meshes: Array[ArrayMesh] = []
+	for key in chunks:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(chunks[key].cells.map(func(c): return position[c]))
+		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(chunks[key].cells.map(func(c): return normal[c]))
+		arrays[Mesh.ARRAY_INDEX] = chunks[key].indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		meshes.append(mesh)
+	return meshes

@@ -5,9 +5,10 @@ extends CanvasLayer
 const HELP := """Mouse  look
 W  frog kick (push, then glide)
 Shift + W  flutter kick (faster)
+Left mouse  pull along the rock, for strong flow
 S  back kick      A / D  scull sideways
 Space  add gas to wing      C  vent gas
-F  light      R  restart      F11  full screen
+F  light      Backspace  restart      F11  full screen
 Tab  readout      H  hide this help      Esc  free the mouse"""
 
 var diver: Diver
@@ -35,6 +36,7 @@ func _process(_delta: float) -> void:
 	var trend := "level"
 	if absf(climb) > 0.03:
 		trend = "rising" if climb > 0.0 else "sinking"
-	readout.text = "Depth %.1f m  (%s)\nWing %.1f L  (neutral %.0f L)\nSpeed %.2f m/s" % [
+	readout.text = "Depth %.1f m  (%s)\nWing %.1f L  (neutral %.0f L)\nSpeed %.2f m/s   Flow %.2f m/s%s" % [
 		diver.depth(), trend, diver.buoyancy.volume(diver.depth()),
-		diver.buoyancy.neutral_volume, diver.linear_velocity.length()]
+		diver.buoyancy.neutral_volume, diver.linear_velocity.length(),
+		diver.current.length(), "   Rock in reach" if diver.rock_in_reach else ""]

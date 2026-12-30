@@ -14,6 +14,13 @@ extends RigidBody3D
 @export var back_kick_force := 20.0
 @export var scull_force := 18.0
 
+@export_group("Pulling")
+## Pull and glide: hold the rock and pull, the usual way to move against strong flow.
+@export var pull_reach := 1.0
+@export var pull_period := 1.7
+@export var pull_time := 0.7
+@export var pull_peak_force := 210.0
+
 @export_group("Water")
 ## Quadratic drag in N per (m/s)^2 for sideways, vertical and forward motion.
 @export var drag := Vector3(260.0, 330.0, 75.0)
@@ -36,14 +43,22 @@ var scull := 0.0
 var fast := false
 var inflate := false
 var vent := false
+var pull := false
 var look_yaw := 0.0
 var look_pitch := 0.0
 
 var buoyancy := Buoyancy.new()
+## Moving water. Leave empty for still water.
+var flow: CaveFlow
+## Water velocity at the diver, in m/s.
+var current := Vector3.ZERO
+## True when a hand can reach rock.
+var rock_in_reach := false
 ## 0 to 1 strength of the current fin push, for camera motion.
 var push := 0.0
 
 var _kick_clock := 0.0
+var _pull_clock := 0.0
 
 
 func _ready() -> void:
@@ -103,9 +118,37 @@ func _physics_process(delta: float) -> void:
 	# Expanding gas is dumped by the over-pressure valve.
 	buoyancy.add(0.0, depth())
 
-	apply_central_force(Vector3.UP * buoyancy.force(depth()))
+	current = flow.at(global_position) if flow else Vector3.ZERO
+	apply_central_force(Vector3.UP * (buoyancy.force(depth()) - _surface_weight()))
 	apply_central_force(global_basis * (_swim_force(delta) + _drag_force()))
 	apply_torque(_turn_torque())
+
+
+## Weight of whatever part of the diver is out of the water.
+func _surface_weight() -> float:
+	return clampf(0.35 - depth(), 0.0, 0.7) * 1400.0
+
+
+func _can_reach_rock() -> bool:
+	var hands := global_transform * Vector3(0.0, 0.0, -0.9)
+	for direction: Vector3 in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3(0, -0.7, -0.7)]:
+		var query := PhysicsRayQueryParameters3D.create(hands, hands + global_basis * direction * pull_reach)
+		query.exclude = [get_rid()]
+		if get_world_3d().direct_space_state.intersect_ray(query):
+			return true
+	return false
+
+
+func _pull_force(delta: float) -> float:
+	rock_in_reach = _can_reach_rock()
+	if not pull or not rock_in_reach:
+		_pull_clock = 0.0
+		return 0.0
+	_pull_clock = fmod(_pull_clock + delta, pull_period)
+	if _pull_clock > pull_time:
+		return 0.0
+	push = sin(PI * _pull_clock / pull_time)
+	return pull_peak_force * push
 
 
 func _swim_force(delta: float) -> Vector3:
@@ -126,11 +169,12 @@ func _swim_force(delta: float) -> Vector3:
 		# The next press starts with a push, so the controls respond at once.
 		_kick_clock = 0.0
 		forward = back_kick_force * kick
+	forward += _pull_force(delta)
 	return Vector3(scull * scull_force, 0.0, -forward)
 
 
 func _drag_force() -> Vector3:
-	var v := linear_velocity * global_basis
+	var v := (linear_velocity - current) * global_basis
 	return -v * v.abs() * drag - v * slow_drag
 
 

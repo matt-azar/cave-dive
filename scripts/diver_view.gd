@@ -11,6 +11,9 @@ var diver: Diver
 var camera := Camera3D.new()
 var light := Node3D.new()
 
+## Light reflected off the rock where the beam lands.
+var bounce := OmniLight3D.new()
+
 var _surge := 0.0
 var _time := 0.0
 
@@ -26,9 +29,28 @@ func _ready() -> void:
 	camera.far = 80.0
 	add_child(camera)
 	add_child(light)
-	light.add_child(_spot(12.0, 16.0, 30.0, 1.6, true))
-	light.add_child(_spot(55.0, 2.2, 13.0, 1.8, false))
+	light.add_child(_spot(13.0, 55.0, 42.0, 1.4, true))
+	light.add_child(_spot(58.0, 9.0, 20.0, 1.5, false))
+	bounce.omni_range = 11.0
+	bounce.omni_attenuation = 1.4
+	bounce.light_specular = 0.0
+	bounce.light_volumetric_fog_energy = 0.0
+	bounce.light_color = Color(0.95, 0.9, 0.75)
+	add_child(bounce)
 	_follow(1.0)
+
+
+func _physics_process(_delta: float) -> void:
+	var from := light.global_position
+	var aim := -light.global_basis.z
+	var query := PhysicsRayQueryParameters3D.create(from, from + aim * 25.0)
+	query.exclude = [diver.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	bounce.visible = light.visible and not hit.is_empty()
+	if hit:
+		var distance := from.distance_to(hit.position)
+		bounce.global_position = bounce.global_position.lerp(hit.position - aim * minf(0.8, distance * 0.5), 0.3)
+		bounce.light_energy = lerpf(bounce.light_energy, 2.6 / (1.0 + distance * 0.18), 0.3)
 
 
 func _spot(angle: float, energy: float, distance: float, edge: float, shadows: bool) -> SpotLight3D:
@@ -36,10 +58,10 @@ func _spot(angle: float, energy: float, distance: float, edge: float, shadows: b
 	spot.spot_angle = angle
 	spot.spot_angle_attenuation = edge
 	spot.spot_range = distance
-	spot.spot_attenuation = 1.1
+	spot.spot_attenuation = 1.0
 	spot.light_energy = energy
 	spot.light_color = Color(0.82, 0.95, 1.0)
-	spot.light_volumetric_fog_energy = 2.0
+	spot.light_volumetric_fog_energy = 0.6
 	spot.shadow_enabled = shadows
 	spot.shadow_bias = 0.12
 	spot.shadow_normal_bias = 2.5

@@ -1,6 +1,6 @@
 # Cave Dive
 
-A realistic cave diving game built in Godot. This is the first prototype: one rebreather diver, one dive light, and one gray test cave, made to find out whether swimming feels right.
+A realistic cave diving game built in Godot. The current build is a prototype: a rebreather diver in an approximation of the first 800 ft of the Devil's system at Ginnie Springs, Florida. See [cave/SOURCES.md](cave/SOURCES.md) for what is real and what is invented.
 
 ## Run it
 
@@ -19,9 +19,10 @@ The console prints which graphics card the game is using. The frame rate is capp
 | Shift + W | Flutter kick: faster |
 | S | Back kick |
 | A / D | Scull sideways |
+| Left mouse | Pull along the rock, for strong flow |
 | Space / C | Add gas to the wing / vent it |
 | F | Dive light |
-| R | Restart |
+| Backspace | Restart |
 | Tab / H | Show or hide the readout / the help |
 | Esc | Free the mouse (click to recapture) |
 | F11 | Full screen |
@@ -30,7 +31,9 @@ The console prints which graphics card the game is using. The frame rate is capp
 
 - **Buoyancy follows Boyle's law.** Gas in the wing shrinks as you descend, so you sink faster the deeper you go, and it expands on the way up.
 - **Breathing doesn't move you.** A rebreather's loop volume stays constant, so only depth, the wing and your fins change your position.
-- **The body is solid.** It is about 1.8 m long and needs room to turn. In the squeeze you can look around but not turn around.
+- **The body is solid.** It is about 1.8 m long and needs room to turn. In a tight passage you can look around but not turn around.
+- **The springs push you out.** Flow is gentle in rooms and strong in restrictions such as the Lips. Frog kicks alone barely hold there, so pull along the rock.
+- **The gold line leads out.** Arrows point to the exit and give the distance in feet. Side lines start after a gap.
 
 Tuning values are exported at the top of `scripts/diver.gd`.
 
@@ -42,4 +45,4 @@ godot --headless --fixed-fps 60 --path . res://tests/test_diver.tscn
 godot --headless --path . --script res://tools/build_cave.gd
 ```
 
-The last command rebuilds the cave mesh after changes to `cave/cave_layout.gd`. The cave is an invented test space, not a real cave.
+The last command rebuilds the cave mesh after changes to `cave/cave_layout.gd` and takes about 20 seconds.

@@ -1,5 +1,6 @@
 class_name Controls
 ## Registers the input actions. Uses key positions, so WASD works on any layout.
+## Q, E, R, B, G and the right mouse button are kept free for the rebreather, line and backups.
 
 const KEYS := {
 	"kick_forward": [KEY_W, KEY_UP],
@@ -10,7 +11,7 @@ const KEYS := {
 	"inflate": [KEY_SPACE],
 	"vent": [KEY_C, KEY_CTRL],
 	"light": [KEY_F],
-	"restart": [KEY_R],
+	"restart": [KEY_BACKSPACE],
 	"readout": [KEY_TAB],
 	"help": [KEY_H],
 	"release_mouse": [KEY_ESCAPE],
@@ -19,6 +20,11 @@ const KEYS := {
 
 
 static func register() -> void:
+	if not InputMap.has_action("pull"):
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		InputMap.add_action("pull")
+		InputMap.action_add_event("pull", click)
 	for action in KEYS:
 		if InputMap.has_action(action):
 			continue
