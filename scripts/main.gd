@@ -26,15 +26,7 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(sound)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	get_window().size_changed.connect(_limit_resolution)
-	_limit_resolution()
-
-
-## Draws the 3D view at 1080 lines at most and scales it up, to keep laptops cool on 4K screens.
-func _limit_resolution() -> void:
-	var viewport := get_viewport()
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-	viewport.scaling_3d_scale = clampf(1080.0 / get_window().size.y, 0.5, 1.0)
+	add_child(Graphics.new())
 
 
 func _process(_delta: float) -> void:

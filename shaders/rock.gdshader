@@ -13,10 +13,25 @@ uniform vec3 absorb = vec3(0.045, 0.010, 0.009);
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float eye_distance;
+// Large color patches change slowly, so they are worked out per vertex to save texture reads.
+varying float iron_patch;
+varying float warm_patch;
+
+vec3 blend(vec3 n) {
+	vec3 w = pow(abs(n), vec3(5.0));
+	return w / (w.x + w.y + w.z);
+}
+
+float height_at(vec3 p, vec3 w) {
+	return textureLod(silt, p.zy, 2.0).b * w.x + textureLod(silt, p.xz, 2.0).b * w.y + textureLod(silt, p.xy, 2.0).b * w.z;
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	vec3 w = blend(world_normal);
+	iron_patch = height_at(world_pos * 0.055, w);
+	warm_patch = height_at(world_pos * 0.021 + 0.5, w);
 }
 
 // Triplanar normal and height. Returns the tangent offset in world space, and height in w.
@@ -33,23 +48,21 @@ vec4 triplanar(sampler2D tex, vec3 p, vec3 w) {
 
 void fragment() {
 	vec3 n = normalize(world_normal);
-	vec3 w = pow(abs(n), vec3(5.0));
-	w /= w.x + w.y + w.z;
+	vec3 w = blend(n);
 	vec4 big = triplanar(limestone, world_pos * 0.42, w);
 	vec4 small = triplanar(limestone, world_pos.zxy * 1.9 + 0.37, w.zxy);
-	vec4 patches = triplanar(silt, world_pos * 0.055, w);
-	vec4 patches2 = triplanar(silt, world_pos * 0.021 + 0.5, w);
-	vec4 grit = triplanar(silt, world_pos * 0.9, w);
+	// Silt only lies on floors, so one projection from above is enough.
+	vec3 grit = texture(silt, world_pos.xz * 0.9).rgb;
 
 	float cavity = mix(0.55, 1.08, smoothstep(0.05, 0.6, big.w)) * mix(0.8, 1.08, small.w);
-	float iron = smoothstep(0.50, 0.66, patches.w + (big.w - 0.4) * 0.25 - n.y * 0.05);
-	float warm = smoothstep(0.42, 0.66, patches2.w + small.w * 0.1);
+	float iron = smoothstep(0.50, 0.66, iron_patch + (big.w - 0.4) * 0.25 - n.y * 0.05);
+	float warm = smoothstep(0.42, 0.66, warm_patch + small.w * 0.1);
 	vec3 rock = mix(pale, ochre, warm * 0.6);
 	rock = mix(rock, stain, iron * 0.82) * cavity;
 
-	float covered = smoothstep(0.50, 0.80, n.y + (grit.w - 0.5) * 0.35 - (big.w - 0.4) * 0.2);
-	ALBEDO = mix(rock, sand * mix(0.82, 1.06, grit.w), covered);
-	vec3 bump = mix(big.xyz * 0.65 + small.yzx * 0.3, grit.xyz * 0.5, covered);
+	float covered = smoothstep(0.50, 0.80, n.y + (grit.b - 0.5) * 0.35 - (big.w - 0.4) * 0.2);
+	ALBEDO = mix(rock, sand * mix(0.82, 1.06, grit.b), covered);
+	vec3 bump = mix(big.xyz * 0.65 + small.yzx * 0.3, vec3(grit.r - 0.5, 0.0, grit.g - 0.5), covered);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + bump), 0.0)).xyz);
 	ROUGHNESS = mix(0.82, 0.97, covered);
 	SPECULAR = 0.2;

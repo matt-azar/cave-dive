@@ -20,6 +20,10 @@ func _ready() -> void:
 	add_child(game)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	game.set_process_unhandled_input(false)
+	# Hold the resolution still, so that the effects can be compared.
+	for child in game.get_children():
+		if child is Graphics:
+			child.set_process(false)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	print("window %s, 3D scale %.2f" % [get_window().size, get_viewport().scaling_3d_scale])
 	print("%-22s %6s %8s %8s %8s %9s %9s" % ["", "fps", "worst ms", "gpu ms", "draw ms", "script ms", "physics ms"])
