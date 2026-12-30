@@ -1,14 +1,14 @@
 class_name Hud
 extends CanvasLayer
 ## What the diver sees besides the cave: the handset while it is raised, the head-up light by
-## the mask, short prompts, failing eyesight, and the account of the dive afterward.
+## the mask, short prompts, failing eyesight, and the report afterward (Debrief).
 
 const HELP := """Mouse  look
 W  frog kick        Shift + W  flutter kick (fast, stirs silt)
 S  back kick        A / D  scull sideways
 Left mouse  pull along the rock
 Right mouse  hold the guideline and follow it
-R  tie off, tie in, or reel in line
+R  tie off, tie in, or reel in line; free the logger; end the dive
 Space / C  add or vent wing gas
 Hold Tab  handset and gauges
 Q / E  add diluent / oxygen by hand
@@ -24,6 +24,8 @@ var help := Label.new()
 ## True state of everything, for tuning.
 var readout := Label.new()
 var instruments: Instruments
+## What R would do for the dive's goal or its end. Comes before line work.
+var task := func() -> String: return ""
 ## How far the bailout switch has been held, 0 to 1.
 var switching := 0.0
 var switching_text := ""
@@ -79,6 +81,8 @@ func _process(delta: float) -> void:
 	_prompt.visible = not instruments.visible and diver.body.conscious
 	if switching > 0.0:
 		_prompt.text = switching_text
+	elif task.call():
+		_prompt.text = task.call()
 	elif line_work.feel:
 		_prompt.text = line_work.feel
 	else:
@@ -111,35 +115,12 @@ func _write_readout(gas: Rebreather) -> void:
 		roundi(body.cns * 100.0), body.breathing_rate()]
 
 
-func show_debrief(headline: String, why: String, mistakes: Array[String], events: Array) -> void:
+func show_debrief(headline: String, why: String, review: DiveReview) -> Debrief:
 	instruments.visible = false
 	help.visible = false
-	var page := VBoxContainer.new()
-	page.set_anchors_preset(Control.PRESET_FULL_RECT)
-	page.offset_left = 150
-	page.offset_right = -150
-	page.offset_top = 60
-	page.add_theme_constant_override("separation", 10)
+	_prompt.visible = false
+	set_process(false)
+	_light.visible = false
+	var page := Debrief.new(headline, why, review)
 	add_child(page)
-	_line(page, headline, 32, Color(0.95, 0.95, 0.92))
-	_line(page, why, 19, Color(0.85, 0.88, 0.88))
-	if mistakes:
-		_line(page, "\nAt the surface", 17, Color(0.95, 0.75, 0.35))
-		for text in mistakes.slice(0, 7):
-			_line(page, text, 16, Color(0.8, 0.83, 0.83))
-	if events:
-		_line(page, "\nDuring the dive", 17, Color(0.95, 0.75, 0.35))
-		for event in events.slice(-9):
-			_line(page, "%d:%02d   %d ft   %s" % [int(event[0]) / 60, int(event[0]) % 60, event[1], event[2]], 16, Color(0.8, 0.83, 0.83))
-	_line(page, "\nBackspace to start again", 16, Color(0.6, 0.7, 0.7))
-	page.modulate.a = 0.0
-	create_tween().tween_property(page, "modulate:a", 1.0, 1.5)
-
-
-func _line(page: Control, text: String, points: int, color: Color) -> void:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", points)
-	label.add_theme_color_override("font_color", color)
-	page.add_child(label)
+	return page

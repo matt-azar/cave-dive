@@ -81,11 +81,12 @@ func redraw(line: Line) -> void:
 
 
 ## The closest point on any line within reach: {line, index, point, exit}, or empty.
+## open_only leaves out lines that do not lead to open water.
 ## exit is the direction along the line toward its exit end.
-func nearest(at: Vector3, reach: float, skip: Line = null) -> Dictionary:
+func nearest(at: Vector3, reach: float, skip: Line = null, open_only := false) -> Dictionary:
 	var best := {}
 	for line in lines:
-		if line == skip:
+		if line == skip or open_only and not reaches_open_water(line):
 			continue
 		for i in line.ties.size() - 1:
 			var point := Geometry3D.get_closest_point_to_segment(at, line.ties[i], line.ties[i + 1])

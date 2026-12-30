@@ -11,9 +11,14 @@ const DEEP := Color(0.09, 0.19, 0.25)
 const WALL_WIDTH := 1.5
 const LABEL_SIZE := 14
 const PAD := 24.0
+const ROUTE := Color(1.0, 0.5, 0.35, 0.8)
 const DEPTH_STEP_FEET := 30
 
 var diver: Diver
+## Where the diver has been, drawn on the report after the dive.
+## Leaves out the diver and the side view, for the plan at the surface.
+var plan_only := false
+var track := PackedVector3Array()
 
 var _passages := {}
 var _bounds := AABB()
@@ -51,19 +56,21 @@ func _draw() -> void:
 	var low := _above(_bounds.position)
 	var high := _above(_bounds.end)
 	var area := Rect2(low, Vector2.ZERO).expand(high)
-	var header := 64.0
-	var footer := 52.0
-	var labels := 90.0
+	var header := 8.0 if plan_only else 64.0
+	var footer := 24.0 if plan_only else 52.0
+	var labels := 66.0 if plan_only else 90.0
+	var side_height := 0.0 if plan_only else _bounds.size.y
 	var wide := (size.x - PAD * 2.0 - 36.0) / area.size.x
-	var tall := (size.y - header - footer - labels * 2.0) / (area.size.y + _bounds.size.y)
+	var tall := (size.y - header - footer - labels * 2.0) / (area.size.y + side_height)
 	_scale = maxf(minf(wide, tall), 0.1)
-	var spare := size.y - header - footer - (area.size.y + _bounds.size.y) * _scale
+	var spare := size.y - header - footer - (area.size.y + side_height) * _scale
 	var left := PAD + 36.0 - area.position.x * _scale
 	_plan = Vector2(left, header + spare * 0.45 - area.position.y * _scale)
 	_side = Vector2(left, size.y - footer - _bounds.size.y * _scale + _bounds.end.y * _scale)
 
-	_depth_marks(area)
-	for side: bool in [false, true]:
+	if not plan_only:
+		_depth_marks(area)
+	for side: bool in ([false] if plan_only else [false, true]):
 		for wall: float in [WALL_WIDTH, 0.0]:
 			for passage: String in _passages:
 				_passage(_passages[passage], side, wall)
@@ -71,11 +78,14 @@ func _draw() -> void:
 		draw_circle(_on_plan((pillar[0] + pillar[1]) * 0.5), pillar[2] * _scale, WALL)
 	for line: Array in CaveLayout.LINES:
 		_guideline(_passages[line[0]], line[1], line[2])
+	_route()
 	for place: String in CaveLayout.PLACES:
 		_label(place, CaveLayout.PLACES[place][0], CaveLayout.PLACES[place][1])
+	_goal()
 	_scale_bar()
-	_where()
-	_marker()
+	if not plan_only:
+		_where()
+		_marker()
 
 
 ## Meters on the plan, seen from above.
@@ -123,6 +133,28 @@ func _strip(from: Vector2, to: Vector2, from_half: Vector2, to_half: Vector2, co
 	draw_primitive([from - from_half, to - to_half, to + to_half, from + from_half], [color, color, color, color], [])
 
 
+func _route() -> void:
+	if track.size() < 2:
+		return
+	for side: bool in [false, true]:
+		var points := PackedVector2Array()
+		for at in track:
+			points.append(_on_side(at) if side else _on_plan(at))
+		draw_polyline(points, ROUTE, 2.0, true)
+
+
+## A ring around the goal of the dive, in both views.
+func _goal() -> void:
+	for at: Vector2 in [_on_plan(DivePlan.GOAL)] + ([] if plan_only else [_on_side(DivePlan.GOAL)]):
+		draw_arc(at, 7.0, 0.0, TAU, 32, Menus.GOLD, 2.0, true)
+		draw_circle(at, 2.5, Menus.GOLD)
+	var point := _on_plan(DivePlan.GOAL)
+	draw_line(point + Vector2(0.0, 7.0), point + Vector2(0.0, 40.0), Color(Menus.GOLD, 0.6), 1.0, true)
+	var font := get_theme_default_font()
+	var width := font.get_string_size(DivePlan.GOAL_NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
+	draw_string(font, point + Vector2(-width * 0.5, 56.0), DivePlan.GOAL_NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, Menus.GOLD)
+
+
 func _guideline(samples: Array, start: float, color: Color) -> void:
 	var points := PackedVector2Array()
 	var travelled := 0.0
@@ -161,7 +193,7 @@ func _depth_marks(area: Rect2) -> void:
 func _scale_bar() -> void:
 	var font := get_theme_default_font()
 	var length := 100.0 / FEET * _scale
-	var from := Vector2(size.x - PAD - length, 30.0)
+	var from := Vector2(size.x - PAD - length, 24.0 if plan_only else 56.0)
 	draw_line(from, from + Vector2(length, 0.0), Menus.TEXT, 2.0)
 	draw_string(font, from + Vector2(0.0, 18.0), "100 ft", HORIZONTAL_ALIGNMENT_CENTER, length, 12, Menus.FAINT)
 	draw_string(font, Vector2(PAD, size.y - 16.0), "Approximate. Never use it to plan a real dive.",

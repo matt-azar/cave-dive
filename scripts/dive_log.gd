@@ -15,6 +15,13 @@ var gear: GearWear
 ## [seconds, depth in feet, text]
 var events: Array = []
 
+## How the diver stands right now, for DiveReview.
+var overhead := false
+var silted := false
+var has_line := false
+## The line in view leads to open water without a gap.
+var line_continuous := false
+
 var _active := {}
 var _overhead_time := 0.0
 
@@ -54,14 +61,15 @@ func _physics_process(delta: float) -> void:
 		return
 	var gas := diver.rebreather
 	var dark := view.beam() <= 0.0 and not in_daylight()
-	var silted := silt.at_face > SILTED_OUT
-	var overhead := diver.depth() > 5.0 and not in_daylight()
+	silted = silt.at_face > SILTED_OUT
+	overhead = diver.depth() > 5.0 and not in_daylight()
 	var line := line_work.lines.nearest(diver.global_position, 8.0)
 	# A line counts only if the diver can see it or hold it.
 	var sight := 4.0 / maxf(silt.at_face, 0.3) if not dark else 0.0
-	var has_line: bool = not line_work.held.is_empty() or not line.is_empty() and line.distance < sight
+	has_line = not line_work.held.is_empty() or not line.is_empty() and line.distance < sight
 	_overhead_time = _overhead_time + delta if overhead else 0.0
-	var continuous := not line.is_empty() and line_work.lines.reaches_open_water(line.line) or line_work.laying != null and line_work.lines.reaches_open_water(line_work.laying)
+	# Any line in view that leads out will do, even if another is closer.
+	line_continuous = not line_work.lines.nearest(diver.global_position, minf(maxf(sight, 1.5), 8.0), null, true).is_empty() or line_work.laying != null and line_work.lines.reaches_open_water(line_work.laying)
 
 	var worries := {
 		"dark": 0.5 if dark else 0.0,
@@ -80,7 +88,7 @@ func _physics_process(delta: float) -> void:
 	_once("dark", dark, "All lights out")
 	_once("silt", silted, "Visibility lost in silt")
 	_once("no line", _overhead_time > 5.0 and not has_line, "Lost sight of the line" if _overhead_time > 60.0 else "Entered the cave without a line")
-	_once("gap", _overhead_time > 20.0 and has_line and not continuous, "On a line that does not lead to open water")
+	_once("gap", _overhead_time > 20.0 and has_line and not line_continuous, "On a line that does not lead to open water")
 	_once("low", gas.po2() < 0.35 and not gas.on_bailout, "PO2 in the loop fell below 0.35")
 	_once("high", gas.po2() > 1.6 and not gas.on_bailout, "PO2 in the loop rose above 1.6")
 	_once("co2", diver.body.co2 > 0.35, "Breathing hard from carbon dioxide")

@@ -22,6 +22,8 @@ func _ready() -> void:
 		"reel": _reel,
 		"backup": _backup,
 		"debrief": _debrief,
+		"logger": _logger,
+		"report": _report,
 		"silt_trail": _silt_trail,
 		"silt_out": _silt_out,
 		"menu_backdrop": _menu_backdrop,
@@ -159,6 +161,27 @@ func _debrief() -> void:
 	diver.body._starved = 0.7
 	diver.rebreather.loop_inert = 18.0
 	await _wait(20)
+
+
+func _logger() -> void:
+	await _wait(0.1)
+	_place(main.goal.handle() + Vector3(-0.6, 0.5, 1.7), Vector3(0.3, -0.35, -1))
+	await _wait(1)
+
+
+## The report after a short swim to the logger and back, told rather than swum.
+func _report() -> void:
+	var path := Autopilot.route(CaveLayout.MAIN.slice(1, 17) + CaveLayout.RIGHT.slice(1, 5))
+	for i in range(0, path.size() * 2, 2):
+		var at: Vector3 = path[i if i < path.size() else path.size() * 2 - 1 - i]
+		_place(at, Vector3.FORWARD)
+		await _wait(0.1)
+		main.review._sample()
+	main.goal.taken = true
+	_place(CaveLayout.START, Vector3.FORWARD)
+	await _wait(1)
+	main._end_dive()
+	await _wait(2)
 
 
 ## The start menu picture. Save it as menu/backdrop.jpg.

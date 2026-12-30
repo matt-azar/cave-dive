@@ -57,6 +57,8 @@ var mouthpiece_closed := false
 var prebreathed := 0.0
 var prebreathing := false
 var analyzed := ""
+## The diver took a unit that someone else had checked.
+var handed_over := false
 
 var _held := {"negative": 0.0, "positive": 0.0}
 var _pumping := false
@@ -284,6 +286,7 @@ func hold_seconds(test: String) -> float:
 
 ## Everything done and every fault fixed, for diving without the checks.
 func complete_all() -> void:
+	handed_over = true
 	for id: String in faults.duplicate():
 		match FAULTS[id][0]:
 			"scrubber":

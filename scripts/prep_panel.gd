@@ -6,7 +6,7 @@ extends Control
 signal entered_water
 
 const NOTES := {
-	"": "The cave is below you and your unit is on the bench. Work down the card from the top.\nSomething may be wrong with the gear today. The instruments below and the parts themselves will show it.",
+	"": "Something may be wrong with the gear today. Work down the card from the top. The instruments and the parts themselves will show it.",
 	"scrubber": "Look at the absorbent and the O-ring before you close the lid.\nThe log on the canister reads: %s.",
 	"gases": "The tape on a cylinder is not a check. Put the analyzer on each one and read its pressure.\nBailout should be near 3000 psi. Oxygen and diluent should be above 1000.",
 	"negative": "Suck the loop down, close the mouthpiece before you let go of the breath, then watch the needle for %d seconds.",
@@ -29,6 +29,9 @@ var _station := ""
 var _rows := {}
 var _sketch: PrepSketch
 var _note := Label.new()
+var _plan := Label.new()
+var _map: CaveMap
+var _instruments: Instruments
 var _buttons := HFlowContainer.new()
 var _result := Label.new()
 var _dial := Gauge.new("LOOP", 170.0)
@@ -58,7 +61,8 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(right)
 	right.add_child(_make_station())
-	right.add_child(Instruments.new(diver))
+	_instruments = Instruments.new(diver)
+	right.add_child(_instruments)
 	right.add_child(_make_footer())
 	open_station("")
 
@@ -103,6 +107,13 @@ func _make_card() -> Control:
 	heading.add_theme_color_override("font_color", INK)
 	heading.add_theme_font_size_override("font_size", 21)
 	rows.add_child(heading)
+	var plan := Button.new()
+	plan.text = "Dive plan: %s" % DivePlan.TITLE
+	plan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	plan.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	plan.focus_mode = Control.FOCUS_NONE
+	plan.pressed.connect(open_station.bind(""))
+	rows.add_child(plan)
 	for i in PreDive.STEPS.size():
 		var id: String = PreDive.STEPS[i][0]
 		var row := HBoxContainer.new()
@@ -146,12 +157,20 @@ func _make_station() -> Control:
 	panel.add_child(columns)
 	_sketch = PrepSketch.new(prep)
 	columns.add_child(_sketch)
+	_plan.text = DivePlan.text()
+	_plan.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_plan.add_theme_font_size_override("font_size", 15)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 12)
 	columns.add_child(side)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_map = CaveMap.new(diver)
+	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map.plan_only = true
+	side.add_child(_plan)
 	side.add_child(_note)
+	side.add_child(_map)
 	_buttons.add_theme_constant_override("h_separation", 8)
 	_buttons.add_theme_constant_override("v_separation", 8)
 	side.add_child(_buttons)
@@ -200,6 +219,9 @@ func open_station(id: String) -> void:
 	_station = id
 	_sketch.station = id
 	_sketch.visible = id != ""
+	_plan.visible = id == ""
+	_map.visible = id == ""
+	_instruments.visible = id != ""
 	_result.text = ""
 	_held.clear()
 	prep.prebreathing = false

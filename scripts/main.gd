@@ -18,6 +18,11 @@ var menus := Menus.new(diver)
 var prep: PreDive
 var dive_log: DiveLog
 var gear: GearWear
+var goal := DiveGoal.new(diver)
+var review: DiveReview
+
+## The diver has climbed out.
+var ended := false
 
 var _panel: PrepPanel
 ## The switch or valve now being turned, and whether this press has turned it.
@@ -50,6 +55,9 @@ func _ready() -> void:
 	dive_log.prep = prep
 	gear = GearWear.new(diver, silt, view.primary)
 	dive_log.gear = gear
+	add_child(goal)
+	review = DiveReview.new(self)
+	hud.task = _task
 	_start_prep()
 	add_child(menus)
 
@@ -72,6 +80,7 @@ func _enter_water() -> void:
 	hud.visible = true
 	add_child(gear)
 	add_child(dive_log)
+	add_child(review)
 	_hold_still(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -91,14 +100,41 @@ func _on_blackout(cause: String) -> void:
 	for lamp in view.lamps():
 		lamp.on = false
 	await get_tree().create_timer(4.0, false).timeout
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var story := dive_log.explain(cause)
-	hud.show_debrief(story[0], story[1], dive_log.surface_mistakes(), dive_log.events)
+	_report(story[0], story[1])
+
+
+## What the R key would do for the dive as a whole.
+func _task() -> String:
+	if review.can_end():
+		return "R   End the dive"
+	return goal.prompt()
+
+
+## The diver is up and climbs out. Missed decompression shows itself here.
+func _end_dive() -> void:
+	dive_log.note("Back at the surface")
+	_hold_still(true)
+	ended = true
+	for watcher: Node in [gear, dive_log, review]:
+		watcher.process_mode = Node.PROCESS_MODE_DISABLED
+	var bent: Array = dive_log.decompression_result()
+	if bent:
+		_report(bent[0], bent[1] + " " + review.outcome())
+	else:
+		_report("Dive complete", review.outcome())
+
+
+func _report(headline: String, why: String) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var page := hud.show_debrief(headline, why, review)
+	page.again.connect(menus.restart)
+	page.leave.connect(menus.restart.bind(true))
 
 
 func _process(delta: float) -> void:
 	diver.rebreather.automatic = not Settings.of("manual_po2")
-	if _panel or not diver.body.conscious:
+	if _panel or ended or not diver.body.conscious:
 		return
 	diver.kick = Input.get_axis("kick_back", "kick_forward")
 	diver.scull = Input.get_axis("scull_left", "scull_right")
@@ -109,8 +145,10 @@ func _process(delta: float) -> void:
 	diver.rebreather.add_diluent = Input.is_action_pressed("add_diluent")
 	diver.rebreather.add_oxygen = Input.is_action_pressed("add_oxygen")
 	line_work.reaching = Input.is_action_pressed("hold_line")
-	hud.instruments.visible = Input.is_action_pressed("handset")
 	_turn_switches(delta)
+	goal.working = Input.is_action_pressed("line")
+	# Freeing the logger takes both hands.
+	hud.instruments.visible = Input.is_action_pressed("handset") and not goal.busy()
 
 
 ## Turning a switch or a cylinder valve takes a moment, and each press turns it once.
@@ -148,7 +186,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 	elif event.is_action_pressed("restart"):
 		menus.restart()
-	elif _panel or not diver.body.conscious:
+	elif _panel or ended or not diver.body.conscious:
 		return
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -159,7 +197,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		view.next_backup()
 		sound.light_switch()
 	elif event.is_action_pressed("line"):
-		line_work.use()
+		if review.can_end():
+			_end_dive()
+		elif not goal.in_reach():
+			line_work.use()
 	elif event.is_action_pressed("help"):
 		hud.help.visible = not hud.help.visible
 	elif event.is_action_pressed("readout"):
