@@ -46,3 +46,7 @@ godot --headless --path . --script res://tools/build_cave.gd
 ```
 
 The last command rebuilds the cave mesh after changes to `cave/cave_layout.gd` and takes about 20 seconds.
+
+## Diving references
+
+[docs/references/](docs/references/README.md) has notes on cave diving and rebreather procedure, with sources.
