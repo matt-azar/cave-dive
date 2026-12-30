@@ -4,6 +4,7 @@ extends Node3D
 
 var view: DiverView
 var environment := Environment.new()
+var sun := DirectionalLight3D.new()
 var _surface := MeshInstance3D.new()
 
 
@@ -28,14 +29,10 @@ func _ready() -> void:
 	environment.volumetric_fog_albedo = Color(0.12, 0.176, 0.19)
 	environment.volumetric_fog_length = 28.0
 	environment.volumetric_fog_ambient_inject = 0.0
-	environment.ssao_enabled = true
-	environment.ssao_radius = 0.6
-	environment.ssao_light_affect = 0.35
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
 
-	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-1.25, 0.5, 0.0)
 	sun.light_energy = 0.6
 	sun.light_color = Color(0.95, 1.0, 0.92)
@@ -62,6 +59,9 @@ func daylight_at(at: Vector3) -> float:
 
 func _process(_delta: float) -> void:
 	var day := daylight_at(view.camera.global_position)
+	# Out of reach of daylight, the sun and its shadows would only cost heat.
+	sun.visible = day > 0.0
+	_surface.visible = day > 0.0
 	environment.ambient_light_energy = 0.012 + day * 0.35
 	environment.fog_light_color = Color(0.003, 0.012, 0.016).lerp(Color(0.09, 0.34, 0.40), day)
 	environment.fog_density = lerpf(0.026, 0.035, day)
