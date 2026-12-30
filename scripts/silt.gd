@@ -41,7 +41,7 @@ class Cloud:
 	var age := 0.0
 	## Distance carried by the water, so the cloud's texture moves with it.
 	var drift := Vector3.ZERO
-	var shape := Vector3(randf_range(0.9, 1.35), randf_range(0.65, 0.95), randf_range(0.9, 1.35))
+	var shape := Vector3(randf_range(0.9, 1.35), randf_range(0.5, 0.75), randf_range(0.9, 1.35))
 
 
 func _init(target: Diver) -> void:
@@ -82,7 +82,7 @@ func _make_volumes() -> void:
 func stir(at: Vector3, mass: float, velocity := Vector3.ZERO) -> void:
 	if mass <= 0.0001:
 		return
-	at += Vector3(randf_range(-0.4, 0.4), randf_range(-0.05, 0.3), randf_range(-0.4, 0.4))
+	at += Vector3(randf_range(-0.75, 0.75), randf_range(-0.1, 0.35), randf_range(-0.6, 0.6))
 	for i in range(_clouds.size() - 1, maxi(_clouds.size() - 6, -1), -1):
 		var cloud := _clouds[i]
 		if cloud.radius < START_RADIUS * 1.6 and cloud.at.distance_to(at) < 0.3:
