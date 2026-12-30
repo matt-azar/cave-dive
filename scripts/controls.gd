@@ -1,6 +1,5 @@
 class_name Controls
 ## Registers the input actions. Uses key positions, so WASD works on any layout.
-## Q, E, R, B, G and the right mouse button are kept free for the rebreather, line and backups.
 
 const KEYS := {
 	"kick_forward": [KEY_W, KEY_UP],
@@ -10,10 +9,16 @@ const KEYS := {
 	"fast_kick": [KEY_SHIFT],
 	"inflate": [KEY_SPACE],
 	"vent": [KEY_C, KEY_CTRL],
+	"add_diluent": [KEY_Q],
+	"add_oxygen": [KEY_E],
+	"bailout": [KEY_B],
 	"light": [KEY_F],
+	"backup_light": [KEY_G],
+	"line": [KEY_R],
 	"mute": [KEY_M],
 	"restart": [KEY_BACKSPACE],
-	"readout": [KEY_TAB],
+	"handset": [KEY_TAB],
+	"readout": [KEY_F3],
 	"help": [KEY_H],
 	"release_mouse": [KEY_ESCAPE],
 	"fullscreen": [KEY_F11],
@@ -21,11 +26,12 @@ const KEYS := {
 
 
 static func register() -> void:
-	if not InputMap.has_action("pull"):
-		var click := InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		InputMap.add_action("pull")
-		InputMap.action_add_event("pull", click)
+	for button: Array in [["pull", MOUSE_BUTTON_LEFT], ["hold_line", MOUSE_BUTTON_RIGHT]]:
+		if not InputMap.has_action(button[0]):
+			var click := InputEventMouseButton.new()
+			click.button_index = button[1]
+			InputMap.add_action(button[0])
+			InputMap.action_add_event(button[0], click)
 	for action in KEYS:
 		if InputMap.has_action(action):
 			continue

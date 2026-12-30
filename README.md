@@ -18,15 +18,20 @@ The console prints which graphics card the game is using. The frame rate is capp
 | --- | --- |
 | Mouse | Look. The body follows the head, slowly. |
 | W | Frog kick: one push, then a glide |
-| Shift + W | Flutter kick: faster |
+| Shift + W | Flutter kick: faster, stirs up silt |
 | S | Back kick |
 | A / D | Scull sideways |
-| Left mouse | Pull along the rock, for strong flow and squeezes. Add S to back out. |
+| Left mouse | Pull along the rock, for strong flow |
+| Right mouse | Hold the guideline and follow it by touch |
+| R | Tie off, tie in to another line, or reel back in |
 | Space / C | Add gas to the wing / vent it |
-| F | Dive light |
-| M | Mute |
+| Hold Tab | Raise the handset and gauges |
+| Q / E | Add diluent / oxygen by hand |
+| Hold B | Switch to bailout, or back to the loop |
+| F / G | Primary light / backup lights |
 | Backspace | Restart |
-| Tab / H | Show or hide the readout / the help |
+| H / M | Show or hide the help / mute |
+| F3 | True values, for tuning |
 | Esc | Free the mouse (click to recapture) |
 | F11 | Full screen |
 
@@ -38,6 +43,10 @@ The console prints which graphics card the game is using. The frame rate is capp
 - **Tight rock resists.** Suit and gear give a few centimeters, then drag. The view shakes, the gear scrapes and turning gets harder. In the White Room squeeze, about 18 inches high, frog kicks wedge you and pulling gets you through. Hold S while pulling to back out.
 - **The springs push you out.** Flow is gentle in rooms and strong in restrictions such as the Lips. Frog kicks alone barely hold there, so pull along the rock.
 - **The rebreather is quiet.** You hear the breathing loop, its valves and short oxygen pulses, not exhaust bubbles. Pulses come faster when you ascend or work hard and stop while you descend. Bubbles mean gas is being vented.
+- **Every dive starts at the surface.** Click a step on the card, work the gear, and judge the result yourself. One or two things are wrong with the gear on each dive. "Skip" gives you a unit that is already checked. The order of steps is `STEPS` in `scripts/pre_dive.gd`.
+- **The rebreather is simulated, not scripted.** `scripts/rebreather.gd` tracks the gas in the loop. A shut valve, worn cells or a leaking scrubber cause trouble through that math. Low PO2 gives no warning except on the display.
+- **The body reacts.** `scripts/diver_body.gd` covers effort, stress, carbon dioxide and oxygen exposure. If you pass out, the dive ends with an account of what went wrong and which check would have caught it.
+- **Line work.** You carry a primary reel, two jump spools and a safety spool. Run the reel from open water to the gold line, and a spool across each gap to a side line.
 - **Silt.** A flutter kick washes down onto the floor and raises clouds that can take visibility to zero. A frog kick barely disturbs it. Touching or pulling on a silty floor also raises some. Clouds drift with the flow, so in this cave they follow you out.
 - **The gold line leads out.** Arrows point to the exit and give the distance in feet. Side lines start after a gap.
 
@@ -49,6 +58,9 @@ Tuning values are exported at the top of `scripts/diver.gd`.
 godot --headless --path . --import
 godot --headless --fixed-fps 60 --path . res://tests/test_diver.tscn
 godot --headless --fixed-fps 60 --path . res://tests/test_silt.tscn
+godot --headless --fixed-fps 60 --path . res://tests/test_prep.tscn
+godot --headless --fixed-fps 60 --path . res://tests/test_lines.tscn
+godot --headless --path . res://tests/test_rebreather.tscn
 godot --headless --path . --script res://tools/build_cave.gd
 godot --fixed-fps 60 --path . res://tools/shots.tscn -- /tmp
 ```

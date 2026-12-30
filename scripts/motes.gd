@@ -38,6 +38,6 @@ func _process(delta: float) -> void:
 	_shader.set_shader_parameter("drift", _drift)
 	_shader.set_shader_parameter("light_pos", view.light.global_position)
 	_shader.set_shader_parameter("light_dir", -view.light.global_basis.z)
-	_shader.set_shader_parameter("light_on", 1.0 if view.beam_on() else 0.0)
+	_shader.set_shader_parameter("light_on", view.beam())
 	view.silt = silt.at_face
 	_shader.set_shader_parameter("silt", silt.at_face)

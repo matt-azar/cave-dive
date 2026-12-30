@@ -1,18 +1,49 @@
 class_name CaveLines
 extends Node3D
-## The permanent guidelines, with arrows that point to the exit and give the distance in feet.
+## Every guideline in the cave. The permanent ones have arrows that point to the exit and give
+## the distance in feet. LineWork adds the lines the diver lays.
 
 const TIE_SPACING := 3.5
 const ARROW_FEET := 100
 const FEET := 3.28084
+const DIVER_LINE := Color(0.72, 0.72, 0.68)
+
+var lines: Array[Line] = []
+
+
+## A line runs from its exit end, ties[0], inward.
+class Line:
+	var title := ""
+	var ties := PackedVector3Array()
+	var arrows := PackedVector3Array()
+	var color := Color.WHITE
+	## Laid by the diver, so it can be reeled back in.
+	var laid := false
+	## Both ends tied off.
+	var complete := true
+	var starts_in_open_water := false
+	## The line that this one starts from, and the one it ends on.
+	var from: Line
+	var to: Line
+	var visual := MeshInstance3D.new()
+
+	func length() -> float:
+		var total := 0.0
+		for i in ties.size() - 1:
+			total += ties[i].distance_to(ties[i + 1])
+		return total
 
 
 func _ready() -> void:
 	for line in CaveLayout.LINES:
-		_lay(CaveLayout.samples(CaveLayout.PASSAGES[line[0]][0], 0.5), line[1], line[2], line[0] == "main")
+		_lay(CaveLayout.samples(CaveLayout.PASSAGES[line[0]][0], 0.5), line[1], line[2], line[0])
 
 
-func _lay(samples: Array, start: float, color: Color, arrows: bool) -> void:
+func _lay(samples: Array, start: float, color: Color, passage: String) -> void:
+	var arrows := passage == "main"
+	var line := Line.new()
+	line.title = "gold line" if arrows else "side line"
+	line.color = color
 	var ties := PackedVector3Array()
 	var travelled := 0.0
 	var next_tie := start
@@ -27,12 +58,58 @@ func _lay(samples: Array, start: float, color: Color, arrows: bool) -> void:
 		var side := step.cross(Vector3.UP).normalized() * float(samples[i][1]) * 0.35
 		ties.append(here + side + Vector3.DOWN * float(samples[i][2]) * 0.4)
 		if arrows and travelled * FEET >= next_arrow and ties.size() > 1:
+			line.arrows.append(ties[-1])
 			_arrow(ties[-1], ties[-2], int(next_arrow))
 			next_arrow += ARROW_FEET
-	_string(ties, color)
+	line.ties = ties
+	add_line(line)
 
 
-func _string(ties: PackedVector3Array, color: Color) -> void:
+func add_line(line: Line) -> void:
+	lines.append(line)
+	add_child(line.visual)
+	redraw(line)
+
+
+func remove_line(line: Line) -> void:
+	lines.erase(line)
+	line.visual.queue_free()
+
+
+func redraw(line: Line) -> void:
+	line.visual.mesh = string_mesh(line.ties, line.color) if line.ties.size() > 1 else null
+
+
+## The closest point on any line within reach: {line, index, point, exit}, or empty.
+## exit is the direction along the line toward its exit end.
+func nearest(at: Vector3, reach: float, skip: Line = null) -> Dictionary:
+	var best := {}
+	for line in lines:
+		if line == skip:
+			continue
+		for i in line.ties.size() - 1:
+			var point := Geometry3D.get_closest_point_to_segment(at, line.ties[i], line.ties[i + 1])
+			var distance := at.distance_to(point)
+			if distance < reach:
+				reach = distance
+				best = {"line": line, "index": i, "point": point, "exit": (line.ties[i] - line.ties[i + 1]).normalized(), "distance": distance}
+	return best
+
+
+## True if this line leads to open water without a gap.
+func reaches_open_water(line: Line, seen: Array[Line] = []) -> bool:
+	if line == null or line in seen:
+		return false
+	seen.append(line)
+	if line.starts_in_open_water or reaches_open_water(line.from, seen):
+		return true
+	for other in lines:
+		if other.laid and other.to == line and reaches_open_water(other, seen):
+			return true
+	return false
+
+
+static func string_mesh(ties: PackedVector3Array, color: Color, radius := 0.004) -> ArrayMesh:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.7
@@ -50,12 +127,10 @@ func _string(ties: PackedVector3Array, color: Color) -> void:
 			var b := (side * cos(TAU * (k + 1) / 5) + up * sin(TAU * (k + 1) / 5))
 			for corner in [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]:
 				tool.set_normal(corner[0])
-				tool.add_vertex(ties[i + corner[1]] + corner[0] * 0.004)
+				tool.add_vertex(ties[i + corner[1]] + corner[0] * radius)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	tool.set_material(material)
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = tool.commit()
-	add_child(mesh)
+	return tool.commit()
 
 
 func _arrow(at: Vector3, exit: Vector3, feet: int) -> void:

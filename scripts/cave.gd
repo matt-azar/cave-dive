@@ -5,6 +5,7 @@ extends StaticBody3D
 const BAKED: CaveMesh = preload("res://cave/cave_mesh.res")
 
 var flow := CaveFlow.new()
+var lines := CaveLines.new()
 
 
 func _ready() -> void:
@@ -24,7 +25,7 @@ func _ready() -> void:
 		var collider := CollisionShape3D.new()
 		collider.shape = shape
 		add_child(collider)
-	add_child(CaveLines.new())
+	add_child(lines)
 	_add_log(Vector3(-1.9, -6.6, 0.6), Vector3(2.0, -5.0, 0.9), 0.22)
 	_add_sign(Vector3(-0.6, -17.6, -10.5), 0.0)
 	_add_sign(Vector3(-17.0, -8.9, -4.6), 0.4)

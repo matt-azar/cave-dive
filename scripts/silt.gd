@@ -6,7 +6,7 @@ extends Node3D
 ## Cloud mass divided by its radius cubed is its density: light lost per meter at the center.
 const START_RADIUS := 0.45
 const MAX_CLOUDS := 220
-const MAX_DRAWN := 40
+const MAX_DRAWN := 24
 const COLOR := Color(0.76, 0.66, 0.49)
 
 ## How fast clouds spread, in m^2/s.

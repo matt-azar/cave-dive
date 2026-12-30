@@ -9,7 +9,10 @@ extends Node3D
 
 var diver: Diver
 var camera := Camera3D.new()
+## The hand that holds the lights.
 var light := Node3D.new()
+var primary := DiveLight.new("Primary light", 180.0, 1.0)
+var backups: Array[DiveLight] = [DiveLight.new("Backup light 1", 240.0, 0.3), DiveLight.new("Backup light 2", 240.0, 0.3)]
 
 ## Light reflected off the rock where the beam lands.
 var bounce := OmniLight3D.new()
@@ -37,8 +40,12 @@ func _ready() -> void:
 	camera.far = 80.0
 	add_child(camera)
 	add_child(light)
-	light.add_child(_spot(13.0, 55.0, 42.0, 1.4, true))
-	light.add_child(_spot(58.0, 9.0, 20.0, 1.5, false))
+	primary.add_spots([_spot(13.0, 55.0, 42.0, 1.4, true), _spot(58.0, 9.0, 20.0, 1.5, false)])
+	for backup in backups:
+		backup.add_spots([_spot(9.0, 16.0, 26.0, 1.6, true), _spot(40.0, 1.6, 10.0, 1.5, false)])
+	primary.on = true
+	for lamp in lamps():
+		light.add_child(lamp)
 	bounce.omni_range = 11.0
 	bounce.omni_attenuation = 1.4
 	bounce.light_specular = 0.0
@@ -58,11 +65,11 @@ func _physics_process(_delta: float) -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, from + aim * 25.0)
 	query.exclude = diver.body_rids()
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	bounce.visible = light.visible and not hit.is_empty()
+	bounce.visible = beam() > 0.0 and not hit.is_empty()
 	if hit:
 		var distance := from.distance_to(hit.position)
 		bounce.global_position = bounce.global_position.lerp(hit.position - aim * minf(0.8, distance * 0.5), 0.3)
-		bounce.light_energy = lerpf(bounce.light_energy, 2.6 / (1.0 + distance * 0.18), 0.3)
+		bounce.light_energy = lerpf(bounce.light_energy, 2.6 * beam() / (1.0 + distance * 0.18), 0.3)
 
 
 func _spot(angle: float, energy: float, distance: float, edge: float, shadows: bool) -> SpotLight3D:
@@ -108,7 +115,7 @@ func _follow(delta: float) -> void:
 	var hand := camera.global_position + view * Vector3(0.16, -0.14, 0.05)
 	var aim := light.global_basis.get_rotation_quaternion().slerp(
 		view.get_rotation_quaternion(), 1.0 - exp(-9.0 * delta))
-	glare.light_energy = 1.2 * silt / (silt + 1.5)
+	glare.light_energy = 1.2 * beam() * silt / (silt + 1.5)
 	light.global_transform = Transform3D(Basis(aim), hand)
 
 
@@ -123,5 +130,21 @@ func _rock_motion(delta: float) -> Vector3:
 		_noise.get_noise_1d(_time * 700.0 + 9000.0) * 1.5) * amount
 
 
-func beam_on() -> bool:
-	return light.visible
+func lamps() -> Array[DiveLight]:
+	return [primary, backups[0], backups[1]]
+
+
+## Brightness of the brightest light: 1 for the primary, 0 in the dark.
+func beam() -> float:
+	return maxf(primary.output(), maxf(backups[0].output(), backups[1].output()))
+
+
+## Steps through the backups: first, second, off. A dead one stays dark in the hand.
+func next_backup() -> void:
+	if backups[0].on:
+		backups[0].on = false
+		backups[1].on = true
+	elif backups[1].on:
+		backups[1].on = false
+	else:
+		backups[0].on = true

@@ -10,6 +10,16 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder: String = args[0] if args else "user://"
 	var scenes := {
+		"prep": _station.bind(""),
+		"prep_scrubber": _station.bind("scrubber"),
+		"prep_gases": _station.bind("gases"),
+		"prep_negative": _station.bind("negative"),
+		"prep_lights": _station.bind("lights"),
+		"prep_calibrate": _station.bind("calibrate"),
+		"handset": _handset,
+		"reel": _reel,
+		"backup": _backup,
+		"debrief": _debrief,
 		"silt_trail": _silt_trail,
 		"silt_out": _silt_out,
 	}
@@ -18,13 +28,19 @@ func _ready() -> void:
 			continue
 		main = load("res://main.tscn").instantiate()
 		add_child(main)
-		main.hud.visible = false
+		if not title.begins_with("prep"):
+			main.prep.complete_all()
+			main._enter_water()
+			main.hud.help.visible = false
 		main.set_process(false)
 		diver = main.diver
+		# Drawing is slow without a graphics card, so leave the cave out until the picture.
+		get_viewport().disable_3d = true
 		RenderingServer.render_loop_enabled = false
 		await scenes[title].call()
 		# Volumetric fog and lights need several frames to settle.
 		RenderingServer.render_loop_enabled = true
+		get_viewport().disable_3d = false
 		for i in 12:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(folder.path_join(title + ".png"))
@@ -59,3 +75,58 @@ func _silt_out() -> void:
 	await _silt_trail()
 	_place(main.silt._clouds[6].at + Vector3.BACK * 1.2, Vector3.FORWARD)
 	await _wait(2)
+
+
+func _station(id: String) -> void:
+	main.prep.add_fault("no_ring")
+	main.prep.add_fault("old_absorbent")
+	main.prep.add_fault("dead_backup")
+	main._panel.open_station(id)
+	if id == "negative":
+		main.prep.loop_mbar = -36.0
+		main.prep.set_mouthpiece(true)
+	if id == "calibrate":
+		main.prep.set_power(true)
+		main.prep.flush_oxygen()
+	if id == "lights":
+		main.prep.test_light(0)
+		main.prep.test_light(1)
+		main.prep.test_light(2)
+	await _wait(4)
+
+
+func _handset() -> void:
+	_place(CaveLayout.GALLERY[0], Vector3(0, -0.2, -1))
+	main.hud.instruments.visible = true
+	await _wait(3)
+
+
+func _reel() -> void:
+	_place(Vector3(0, -14, -2), Vector3(0, -0.3, -1))
+	await _wait(1)
+	var line := CaveLines.Line.new()
+	line.laid = true
+	line.ties = PackedVector3Array([diver.position + Vector3(-1, 0.5, -1.5)])
+	main.line_work.reel = ["primary reel", 400.0]
+	main.line_work.laying = line
+	line.color = CaveLines.DIVER_LINE
+	main.cave.lines.add_line(line)
+	await _wait(0.5)
+
+
+func _backup() -> void:
+	_place(CaveLayout.GALLERY[0], Vector3(0, -0.2, -1))
+	main.view.primary.on = false
+	main.view.next_backup()
+	await _wait(1)
+
+
+func _debrief() -> void:
+	_place(CaveLayout.GALLERY[0], Vector3(0, -0.2, -1))
+	await _wait(1)
+	main.prep.done.erase("prebreathe")
+	diver.rebreather.oxygen.open = false
+	diver.rebreather.loop_oxygen = 0.5
+	diver.body._starved = 0.7
+	diver.rebreather.loop_inert = 18.0
+	await _wait(20)

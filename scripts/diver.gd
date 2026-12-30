@@ -260,18 +260,20 @@ func _surface_weight() -> float:
 	return clampf(0.35 - depth(), 0.0, 0.7) * 1400.0
 
 
-func _can_reach_rock() -> bool:
+## The nearest rock a hand can hold, or an empty dictionary.
+func rock_at_hand() -> Dictionary:
 	var hands := global_transform * Vector3(0.0, 0.0, -0.9)
 	for direction: Vector3 in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3(0, -0.7, -0.7)]:
 		var query := PhysicsRayQueryParameters3D.create(hands, hands + global_basis * direction * pull_reach)
 		query.exclude = body_rids()
-		if get_world_3d().direct_space_state.intersect_ray(query):
-			return true
-	return false
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit:
+			return hit
+	return {}
 
 
 func _pull_force(delta: float) -> float:
-	rock_in_reach = _can_reach_rock()
+	rock_in_reach = not rock_at_hand().is_empty()
 	if not pull or not rock_in_reach:
 		_pull_clock = 0.0
 		return 0.0

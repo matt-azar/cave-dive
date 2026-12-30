@@ -18,6 +18,8 @@ var game: Node
 func _ready() -> void:
 	game = load("res://main.tscn").instantiate()
 	add_child(game)
+	game.prep.complete_all()
+	game._enter_water()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	game.set_process_unhandled_input(false)
 	# Hold the resolution still, so that the effects can be compared.
@@ -32,13 +34,17 @@ func _ready() -> void:
 		await _measure(place, 3.0)
 	_go("gallery")
 	var world: Environment = get_viewport().world_3d.environment
-	var beam: SpotLight3D = game.view.light.get_child(0)
+	var beam: SpotLight3D = game.view.primary.get_child(0)
 	await _without("no volumetric fog", world, "volumetric_fog_enabled", false)
 	await _without("no glow", world, "glow_enabled", false)
 	await _without("no beam shadow", beam, "shadow_enabled", false)
 	await _without("no bounce light", game.view.bounce, "omni_range", 0.01)
 	await _without("no antialiasing", get_viewport(), "msaa_3d", Viewport.MSAA_DISABLED)
 	await _without("half resolution", get_viewport(), "scaling_3d_scale", get_viewport().scaling_3d_scale * 0.5)
+	_go("gallery")
+	for i in 60:
+		game.silt.stir(PLACES.gallery[0] + Vector3(randf_range(-3, 3), randf_range(-2, 1), randf_range(-8, 1)), 2.0)
+	await _measure("in thick silt", 3.0)
 	get_tree().quit()
 
 
